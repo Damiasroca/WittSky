@@ -2,7 +2,7 @@
 
 Replacement firmware for the **Ecowitt HP10 / HP10X** sky camera. Runs on the camera's own ESP32 hardware, keeps the same 4 MB flash layout, and gives you a self-contained web UI instead of the stock cloud-tethered one.
 
-Current release: **WittSky_1.0.5**. See `firmware/main/version.h`.
+Current release: **WittSky_1.0.7**. See `firmware/main/version.h`.
 
 ![Ecowitt HP10 camera board, front side with the OV2640 lens module](./media/HP10_CAM.jpg)
 
