@@ -18,7 +18,14 @@
 static const char *TAG = "cam_exp";
 
 #define OV2640_PID_VAL     0x26
-#define DUMMY_LINES_MAX    512
+/* ADDVSL/ADDVSH and the exposure registers are 16 bits wide, so a frame can
+ * be up to 65535 lines. The frame-time budget below is the real limit: at
+ * UXGA and the default clock it allows ~17,000 dummy lines (~2.9 s). The
+ * pixels integrate through the dummy lines, so they add straight to the
+ * exposure at the normal clock: night exposure can grow instead of the gain,
+ * but the exposure can never be shorter than the dummy lines. */
+#define FRAME_LINES_MAX    65535
+#define DUMMY_LINES_MAX    (FRAME_LINES_MAX - 336)
 #define GAIN_CEIL_MAX      6
 #define AGC_GAIN_MAX       30
 /* Mirrors FB_GET_TIMEOUT in esp32-camera. A frame slower than this can
@@ -91,8 +98,8 @@ static uint16_t aec_value_max(const hp10_cam_exp_t *cfg, uint16_t pid, framesize
     if (pid != OV2640_PID_VAL)
         return 65535;
     lines = (uint32_t)hp10_cam_exp_base_lines(fs) + (cfg ? cfg->dummy_lines : 0);
-    if (lines > 65535)
-        lines = 65535;
+    if (lines > FRAME_LINES_MAX)
+        lines = FRAME_LINES_MAX;
     return lines ? (uint16_t)lines : 1;
 }
 
@@ -171,6 +178,34 @@ static uint32_t estimate_ms(const hp10_cam_exp_t *cfg, uint16_t pid, framesize_t
     return simple;
 }
 
+/* Most dummy lines that still fit the frame-time budget with this clock and
+ * frame size. The page uses it as the slider limit. */
+static uint16_t dummy_lines_max(const hp10_cam_exp_t *cfg, uint16_t pid, framesize_t fs)
+{
+    hp10_cam_exp_t t = *cfg;
+    uint32_t base = hp10_cam_exp_base_lines(fs);
+    uint32_t est0, d;
+
+    if (pid != OV2640_PID_VAL)
+        return 0;
+    t.aec_on = 1;
+    t.dummy_lines = 0;
+    est0 = ov2640_estimate_ms(&t, fs);
+    if (est0 == 0)
+        est0 = 1;
+    d = (uint32_t)((uint64_t)base * BUDGET_MS / est0);
+    d = d > base ? d - base : 0;
+    if (d > FRAME_LINES_MAX - base)
+        d = FRAME_LINES_MAX - base;
+    for (;;) {
+        t.dummy_lines = (uint16_t)d;
+        if (d == 0 || ov2640_estimate_ms(&t, fs) <= BUDGET_MS)
+            break;
+        d = d > 16 ? d - 16 : 0;
+    }
+    return (uint16_t)d;
+}
+
 uint32_t hp10_cam_exp_estimated_ms(void)
 {
     return estimate_ms(&s_active, cur_pid(), cur_fs());
@@ -243,7 +278,8 @@ static const char *validate_for(const hp10_cam_exp_t *in, hp10_cam_exp_t *out,
     t.aec_on = t.aec_on ? 1 : 0;
     t.agc_on = t.agc_on ? 1 : 0;
     t.aec2 = t.aec2 ? 1 : 0;
-    if (t.dummy_lines > DUMMY_LINES_MAX)
+    if (t.dummy_lines > DUMMY_LINES_MAX ||
+        (uint32_t)hp10_cam_exp_base_lines(fs) + t.dummy_lines > FRAME_LINES_MAX)
         return "dummyLines out of range";
     if (t.aec_value > aec_value_max(&t, pid, fs))
         return "Manual exposure is above the frame length. Add dummy lines or lower it.";
@@ -379,6 +415,7 @@ void hp10_cam_exp_add_json(cJSON *o)
     cJSON_AddNumberToObject(o, "est_frame_ms", hp10_cam_exp_estimated_ms());
     cJSON_AddNumberToObject(o, "meas_frame_ms", s_measured_ms);
     cJSON_AddNumberToObject(o, "aec_max", aec_value_max(&s_active, pid, fs));
+    cJSON_AddNumberToObject(o, "dummy_max", dummy_lines_max(&s_active, pid, fs));
     cJSON_AddNumberToObject(o, "ae_level_min", ae_level_min(pid));
     cJSON_AddNumberToObject(o, "ae_level_max", ae_level_max(pid));
     cJSON_AddNumberToObject(o, "gain_ceiling_default",

@@ -511,7 +511,10 @@ static void scene_compute(const luma_t *luma, const hp10_cam_live_t *live,
     if (period_ms == 0 || frame_lines == 0)
         return;
     line_ms = (float)period_ms / (float)frame_lines;
-    exposure_ms = (float)live->aec_value * line_ms;
+    /* On the OV2640 the pixels keep integrating through the ADDVS dummy
+     * lines, so they add to the exposure (measured: 19 + 40 dummy lines
+     * matched 60 lines with none). */
+    exposure_ms = (float)((uint32_t)live->aec_value + cfg->dummy_lines) * line_ms;
     if (exposure_ms <= 0.0f)
         return;
     out->exposure_ms = exposure_ms;

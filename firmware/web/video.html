@@ -118,7 +118,7 @@
 					<div class="field exp-manual">
 						<label class="field-label" for="exposure">Manual exposure</label>
 						<div class="range"><span>0</span> <input type="range" id="exposure" class="params-val" min="0" max="1200" value="600"> <span class="range-val" id="exposure_val">600</span> <span id="exposure_max">1200</span></div>
-						<div class="hint">Line units (OV2640). The limit is the frame length, which grows with dummy lines.</div>
+						<div class="hint">Line units (OV2640). The limit is the frame length, which grows with dummy lines. <span id="exposure_ms"></span></div>
 					</div>
 					<div class="field exp-auto">
 						<span class="field-label">Night / extended AEC</span>
@@ -167,8 +167,8 @@
 					</div>
 					<div class="field timing-only">
 						<label class="field-label" for="dummy_lines">Extra dummy lines (OV2640)</label>
-						<div class="range">0 <input type="range" id="dummy_lines" class="params-val" min="0" max="512" step="1" value="0"> <span class="range-val" id="dummy_lines_val">0</span> 512</div>
-						<div class="hint">Extends the frame so longer exposures fit. 0 leaves the sensor unchanged.</div>
+						<div class="range">0 <input type="range" id="dummy_lines" class="params-val" min="0" max="512" step="1" value="0"> <span class="range-val" id="dummy_lines_val">0</span> <span id="dummy_lines_max">512</span></div>
+						<div class="hint">Each dummy line adds one line of exposure on top of the setting above, at the normal sensor clock, and the exposure can never be shorter than them. Night only: a few thousand lines with a low gain ceiling. In daylight they overexpose whatever auto exposure does. 0 leaves the sensor unchanged.</div>
 					</div>
 				</div>
 				<div class="hint" id="expEstHint">Estimated frame time: &mdash;</div>
