@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include "hp10_bringup.h"
+#include "nvs_space.h"
 #include "pins.h"
 
 static const char *TAG = "ota";
@@ -645,6 +646,16 @@ static bool wittsky_image(const esp_partition_t *p, esp_app_desc_t *out)
     return strncmp(out->project_name, me->project_name, sizeof out->project_name) == 0;
 }
 
+/* Slot address mixed with the start of the app's ELF SHA-256, so a new
+ * build written into the same slot gets a new id. */
+static uint32_t image_id(const esp_partition_t *run, const esp_app_desc_t *me)
+{
+    uint32_t id = run->address;
+    for (int i = 0; i < 4; i++)
+        id ^= (uint32_t)me->app_elf_sha256[i] << (8 * i);
+    return id;
+}
+
 static void trial_note(nvs_handle_t h, const char *fmt, ...)
     __attribute__((format(printf, 2, 3)));
 
@@ -654,7 +665,7 @@ static void trial_note(nvs_handle_t h, const char *fmt, ...)
     va_start(ap, fmt);
     vsnprintf(s_trial_note, sizeof s_trial_note, fmt, ap);
     va_end(ap);
-    nvs_set_str(h, "ota_note", s_trial_note);
+    hp10_nvs_set_str(h, "ota_note", s_trial_note);
     ESP_LOGW(TAG, "%s", s_trial_note);
 }
 
@@ -690,11 +701,22 @@ void hp10_ota_trial_boot(void)
         }
         if (s_trial_boots) {
             s_trial_boots = 0;
-            nvs_set_u8(h, "ota_boots", 0);
+            hp10_nvs_set_u8(h, "ota_boots", 0);
         }
-        nvs_commit(h);
+        hp10_nvs_commit(h);
         nvs_close(h);
         return;
+    }
+
+    /* The count belongs to one image. A count left over from an earlier
+     * image (a confirm that never reached flash) must not fail a new one. */
+    uint32_t img = image_id(run, me), saved_img = 0;
+    if (nvs_get_u32(h, "ota_img", &saved_img) != ESP_OK || saved_img != img) {
+        if (s_trial_boots)
+            ESP_LOGW(TAG, "trial count %u was for another image, restarting it",
+                     (unsigned)s_trial_boots);
+        s_trial_boots = 0;
+        hp10_nvs_set_u32(h, "ota_img", img);
     }
 
     if (s_trial_boots == 0) {
@@ -705,11 +727,11 @@ void hp10_ota_trial_boot(void)
             s_blrb = st == ESP_OTA_IMG_PENDING_VERIFY ? 2 : 1;
         else
             s_blrb = 1;
-        nvs_set_u8(h, "ota_blrb", s_blrb);
+        hp10_nvs_set_u8(h, "ota_blrb", s_blrb);
     }
     if (s_trial_boots < 255)
         s_trial_boots++;
-    nvs_set_u8(h, "ota_boots", s_trial_boots);
+    hp10_nvs_set_u8(h, "ota_boots", s_trial_boots);
     s_trial = true;
     ESP_LOGW(TAG, "trial boot %u/%u of %s in %s", (unsigned)s_trial_boots,
              (unsigned)OTA_TRIAL_MAX, me->version, run->label);
@@ -722,15 +744,15 @@ void hp10_ota_trial_boot(void)
             esp_ota_set_boot_partition(prev) == ESP_OK) {
             trial_note(h, "%s failed to start %u times. Went back to %s.",
                        me->version, (unsigned)OTA_TRIAL_MAX, prev_desc.version);
-            nvs_set_u8(h, "ota_boots", 0);
-            nvs_commit(h);
+            hp10_nvs_set_u8(h, "ota_boots", 0);
+            hp10_nvs_commit(h);
             nvs_close(h);
             esp_restart();
         }
         /* Nothing healthy to go back to. Stay here and keep counting. */
         ESP_LOGE(TAG, "trial failed but no WittSky image to roll back to");
     }
-    nvs_commit(h);
+    hp10_nvs_commit(h);
     nvs_close(h);
 }
 
@@ -745,10 +767,10 @@ void hp10_ota_trial_confirm(void)
         esp_ota_mark_app_valid_cancel_rollback();
     if (!s_trial || !run || nvs_open("hp10", NVS_READWRITE, &h) != ESP_OK)
         return;
-    nvs_set_u32(h, "ota_ok", run->address);
-    nvs_set_u8(h, "ota_boots", 0);
+    hp10_nvs_set_u32(h, "ota_ok", run->address);
+    hp10_nvs_set_u8(h, "ota_boots", 0);
     trial_note(h, "Running %s, confirmed healthy.", esp_app_get_description()->version);
-    nvs_commit(h);
+    hp10_nvs_commit(h);
     nvs_close(h);
     s_trial = false;
     s_trial_boots = 0;

@@ -10,6 +10,7 @@
 
 #include "cam_auto.h"
 #include "hp10_bringup.h"
+#include "nvs_space.h"
 #include "www.h"
 
 uint8_t      g_abStaMac[6];
@@ -27,6 +28,9 @@ void app_main(void)
         err = nvs_flash_init();
     }
     ESP_ERROR_CHECK(err);
+    /* Before any write: a camera converted from stock firmware can have
+     * its NVS full of Ecowitt data, and then no setting is ever saved. */
+    hp10_nvs_prune();
     /* First, so a crash anywhere later in boot still counts as a trial. */
     hp10_ota_trial_boot();
     /* Before anything that can touch the camera. A NULL here would make

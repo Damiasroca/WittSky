@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include "hp10_bringup.h"
+#include "nvs_space.h"
 #include "upload_priv.h"
 
 static const char *TAG = "eco";
@@ -337,12 +338,12 @@ static void nvs_save(void)
         ESP_LOGE(TAG, "nvs open failed");
         return;
     }
-    nvs_set_str(h, "eco_acct", s_acct);
-    nvs_set_str(h, "eco_pwd", s_pwd);
-    nvs_set_str(h, "eco_uid", s_uid);
-    nvs_set_str(h, "eco_nick", s_nick);
-    nvs_set_str(h, "eco_devid", s_devid);
-    nvs_commit(h);
+    hp10_nvs_set_str(h, "eco_acct", s_acct);
+    hp10_nvs_set_str(h, "eco_pwd", s_pwd);
+    hp10_nvs_set_str(h, "eco_uid", s_uid);
+    hp10_nvs_set_str(h, "eco_nick", s_nick);
+    hp10_nvs_set_str(h, "eco_devid", s_devid);
+    hp10_nvs_commit(h);
     nvs_close(h);
 }
 

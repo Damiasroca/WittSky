@@ -6,6 +6,7 @@
 
 #include "sky_awb.h"
 #include "sky_cfg.h"
+#include "nvs_space.h"
 
 static const char *TAG = "sky";
 
@@ -243,18 +244,18 @@ void hp10_sky_cfg_load(nvs_handle_t h)
 
 void hp10_sky_cfg_save(nvs_handle_t h)
 {
-    nvs_set_u8(h, "sky_en", g_sky_en);
-    nvs_set_u8(h, "sky_x", g_sky_x);
-    nvs_set_u8(h, "sky_y", g_sky_y);
-    nvs_set_u8(h, "sky_w", g_sky_w);
-    nvs_set_u8(h, "sky_h", g_sky_h);
-    nvs_set_u16(h, "sky_rb", g_sky_rb);
-    nvs_set_u8(h, "sky_sat", g_sky_sat);
-    nvs_set_u8(h, "sky_awb", g_sky_awb);
-    nvs_set_u8(h, "sky_awb_r", g_sky_awb_r);
-    nvs_set_u8(h, "sky_awb_g", g_sky_awb_g);
-    nvs_set_u8(h, "sky_awb_b", g_sky_awb_b);
-    nvs_set_u16(h, "sky_daym", g_sky_daym);
+    hp10_nvs_set_u8(h, "sky_en", g_sky_en);
+    hp10_nvs_set_u8(h, "sky_x", g_sky_x);
+    hp10_nvs_set_u8(h, "sky_y", g_sky_y);
+    hp10_nvs_set_u8(h, "sky_w", g_sky_w);
+    hp10_nvs_set_u8(h, "sky_h", g_sky_h);
+    hp10_nvs_set_u16(h, "sky_rb", g_sky_rb);
+    hp10_nvs_set_u8(h, "sky_sat", g_sky_sat);
+    hp10_nvs_set_u8(h, "sky_awb", g_sky_awb);
+    hp10_nvs_set_u8(h, "sky_awb_r", g_sky_awb_r);
+    hp10_nvs_set_u8(h, "sky_awb_g", g_sky_awb_g);
+    hp10_nvs_set_u8(h, "sky_awb_b", g_sky_awb_b);
+    hp10_nvs_set_u16(h, "sky_daym", g_sky_daym);
     for (int i = 0; i < SKY_AWB_PRESET_N; i++) {
         char ku[8], kr[8], kg[8], kb[8], kn[8];
         snprintf(ku, sizeof ku, "sky_p%du", i);
@@ -262,10 +263,10 @@ void hp10_sky_cfg_save(nvs_handle_t h)
         snprintf(kg, sizeof kg, "sky_p%dg", i);
         snprintf(kb, sizeof kb, "sky_p%db", i);
         snprintf(kn, sizeof kn, "sky_p%dn", i);
-        nvs_set_u8(h, ku, g_sky_preset[i].used);
-        nvs_set_u8(h, kr, g_sky_preset[i].r);
-        nvs_set_u8(h, kg, g_sky_preset[i].g);
-        nvs_set_u8(h, kb, g_sky_preset[i].b);
-        nvs_set_str(h, kn, g_sky_preset[i].name);
+        hp10_nvs_set_u8(h, ku, g_sky_preset[i].used);
+        hp10_nvs_set_u8(h, kr, g_sky_preset[i].r);
+        hp10_nvs_set_u8(h, kg, g_sky_preset[i].g);
+        hp10_nvs_set_u8(h, kb, g_sky_preset[i].b);
+        hp10_nvs_set_str(h, kn, g_sky_preset[i].name);
     }
 }

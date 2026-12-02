@@ -18,6 +18,7 @@
 #include <time.h>
 
 #include "hp10_bringup.h"
+#include "nvs_space.h"
 #include "sun.h"
 
 static const char *TAG = "systime";
@@ -129,12 +130,12 @@ static void persist(void)
     nvs_handle_t h;
     if (nvs_open("hp10", NVS_READWRITE, &h) != ESP_OK)
         return;
-    nvs_set_u8(h, "loc", s_loc ? 1 : 0);
-    nvs_set_i32(h, "lat_e6", (int32_t)lround(s_lat * 1e6));
-    nvs_set_i32(h, "lon_e6", (int32_t)lround(s_lon * 1e6));
-    nvs_set_i32(h, "utc_off", s_utc_off);
-    nvs_set_str(h, "tz_iana", s_tz_iana);
-    nvs_commit(h);
+    hp10_nvs_set_u8(h, "loc", s_loc ? 1 : 0);
+    hp10_nvs_set_i32(h, "lat_e6", (int32_t)lround(s_lat * 1e6));
+    hp10_nvs_set_i32(h, "lon_e6", (int32_t)lround(s_lon * 1e6));
+    hp10_nvs_set_i32(h, "utc_off", s_utc_off);
+    hp10_nvs_set_str(h, "tz_iana", s_tz_iana);
+    hp10_nvs_commit(h);
     nvs_close(h);
 }
 

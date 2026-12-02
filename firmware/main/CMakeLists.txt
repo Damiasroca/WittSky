@@ -26,6 +26,7 @@ idf_component_register(
         "ota.c"
         "ws_log.c"
         "health.c"
+        "nvs_space.c"
         "tz_zones.c"
         "overlay.c"
         "overlay_cfg.c"

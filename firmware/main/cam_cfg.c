@@ -7,6 +7,7 @@
 #include "cam_cfg.h"
 #include "cam_exp.h"
 #include "hp10_bringup.h"
+#include "nvs_space.h"
 #include "pins.h"
 
 static const char *TAG = "cam";
@@ -220,11 +221,11 @@ void hp10_cam_cfg_save(nvs_handle_t h)
 {
     if (!s_saved)
         return;
-    nvs_set_u8(h, "cam_set", 1);
-    nvs_set_u8(h, "cam_fs", s_framesize);
-    nvs_set_i8(h, "cam_bri", s_brightness);
-    nvs_set_i8(h, "cam_con", s_contrast);
-    nvs_set_i8(h, "cam_sat", s_saturation);
-    nvs_set_u8(h, "cam_hm", s_hmirror);
-    nvs_set_u8(h, "cam_vf", s_vflip);
+    hp10_nvs_set_u8(h, "cam_set", 1);
+    hp10_nvs_set_u8(h, "cam_fs", s_framesize);
+    hp10_nvs_set_i8(h, "cam_bri", s_brightness);
+    hp10_nvs_set_i8(h, "cam_con", s_contrast);
+    hp10_nvs_set_i8(h, "cam_sat", s_saturation);
+    hp10_nvs_set_u8(h, "cam_hm", s_hmirror);
+    hp10_nvs_set_u8(h, "cam_vf", s_vflip);
 }

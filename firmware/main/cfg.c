@@ -6,6 +6,7 @@
 #include "cam_cfg.h"
 #include "cam_exp.h"
 #include "hp10_bringup.h"
+#include "nvs_space.h"
 #include "overlay_cfg.h"
 #include "sky_cfg.h"
 #include "upload_priv.h"
@@ -163,30 +164,30 @@ void hp10_cfg_save(void)
         ESP_LOGE(TAG, "nvs save open failed");
         return;
     }
-    nvs_set_u8(h, "up_en", g_upload_en ? 1 : 0);
-    nvs_set_u8(h, "eco_en", g_ecowitt_en ? 1 : 0);
-    nvs_set_u8(h, "ost", g_ost_interval);
-    nvs_set_str(h, "up_url", g_upload_url);
-    nvs_set_str(h, "ssid", g_szStaSsid);
-    nvs_set_str(h, "pwd", g_szStaPwd);
-    nvs_set_str(h, "ota_url", g_ota_url);
-    nvs_set_u8(h, "wsl_en", g_ws_log_en ? 1 : 0);
-    nvs_set_u8(h, "wsl_lvl", g_ws_log_level);
-    nvs_set_str(h, "wsl_url", g_ws_log_url);
-    nvs_set_str(h, "appwd", g_szApPwd);
-    nvs_set_str(h, "mdns_host", g_mdns_host);
-    nvs_set_u8(h, "ap_auto", g_ap_auto ? 1 : 0);
-    nvs_set_u8(h, "ap_on", g_ap_on ? 1 : 0);
-    nvs_set_u8(h, "wd_en", g_wd_en ? 1 : 0);
-    nvs_set_u8(h, "wd_cam_n", g_wd_cam_n);
-    nvs_set_u8(h, "wd_up_n", g_wd_up_n);
-    nvs_set_u8(h, "wd_cap_n", g_wd_cap_n);
-    nvs_set_u16(h, "wd_cap_m", g_wd_cap_m);
+    hp10_nvs_set_u8(h, "up_en", g_upload_en ? 1 : 0);
+    hp10_nvs_set_u8(h, "eco_en", g_ecowitt_en ? 1 : 0);
+    hp10_nvs_set_u8(h, "ost", g_ost_interval);
+    hp10_nvs_set_str(h, "up_url", g_upload_url);
+    hp10_nvs_set_str(h, "ssid", g_szStaSsid);
+    hp10_nvs_set_str(h, "pwd", g_szStaPwd);
+    hp10_nvs_set_str(h, "ota_url", g_ota_url);
+    hp10_nvs_set_u8(h, "wsl_en", g_ws_log_en ? 1 : 0);
+    hp10_nvs_set_u8(h, "wsl_lvl", g_ws_log_level);
+    hp10_nvs_set_str(h, "wsl_url", g_ws_log_url);
+    hp10_nvs_set_str(h, "appwd", g_szApPwd);
+    hp10_nvs_set_str(h, "mdns_host", g_mdns_host);
+    hp10_nvs_set_u8(h, "ap_auto", g_ap_auto ? 1 : 0);
+    hp10_nvs_set_u8(h, "ap_on", g_ap_on ? 1 : 0);
+    hp10_nvs_set_u8(h, "wd_en", g_wd_en ? 1 : 0);
+    hp10_nvs_set_u8(h, "wd_cam_n", g_wd_cam_n);
+    hp10_nvs_set_u8(h, "wd_up_n", g_wd_up_n);
+    hp10_nvs_set_u8(h, "wd_cap_n", g_wd_cap_n);
+    hp10_nvs_set_u16(h, "wd_cap_m", g_wd_cap_m);
     hp10_sky_cfg_save(h);
     hp10_cam_cfg_save(h);
     hp10_cam_exp_save(h);
     hp10_overlay_cfg_save(h);
-    nvs_commit(h);
+    hp10_nvs_commit(h);
     nvs_close(h);
     log_cfg("nvs save");
 }

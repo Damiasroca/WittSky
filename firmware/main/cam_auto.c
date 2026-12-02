@@ -36,6 +36,7 @@
 
 #include "cam_exp.h"
 #include "hp10_bringup.h"
+#include "nvs_space.h"
 #include "www_priv.h"
 
 static const char *TAG = "autosw";
@@ -211,8 +212,8 @@ static void save_cfg(const asw_cfg_t *c)
     b.min_dwell_min = c->min_dwell_min;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK)
         return;
-    nvs_set_blob(h, KEY_ASW_CFG, &b, sizeof b);
-    nvs_commit(h);
+    hp10_nvs_set_blob(h, KEY_ASW_CFG, &b, sizeof b);
+    hp10_nvs_commit(h);
     nvs_close(h);
 }
 
@@ -221,8 +222,8 @@ static void save_mode(hp10_cam_mode_t m)
     nvs_handle_t h;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK)
         return;
-    nvs_set_u8(h, KEY_ASW_MODE, (uint8_t)m);
-    nvs_commit(h);
+    hp10_nvs_set_u8(h, KEY_ASW_MODE, (uint8_t)m);
+    hp10_nvs_commit(h);
     nvs_close(h);
 }
 
@@ -242,8 +243,8 @@ static void save_night(const hp10_cam_exp_t *c)
     b.dummy_lines = c->dummy_lines;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK)
         return;
-    nvs_set_blob(h, KEY_NIGHT, &b, sizeof b);
-    nvs_commit(h);
+    hp10_nvs_set_blob(h, KEY_NIGHT, &b, sizeof b);
+    hp10_nvs_commit(h);
     nvs_close(h);
 }
 

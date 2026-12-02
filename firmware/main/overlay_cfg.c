@@ -1,4 +1,5 @@
 #include "overlay_cfg.h"
+#include "nvs_space.h"
 
 #include "esp_log.h"
 #include "overlay.h"
@@ -450,39 +451,39 @@ void hp10_overlay_cfg_load(nvs_handle_t h)
 
 void hp10_overlay_cfg_save(nvs_handle_t h)
 {
-    nvs_set_u8(h, "ov_en", g_ov_en);
-    nvs_set_u8(h, "ov_prov", g_ov_prov);
-    nvs_set_u8(h, "ov_sub", g_ov_sub);
-    nvs_set_u8(h, "ov_cln", g_ov_clean);
-    nvs_set_u16(h, "ov_port", g_wx.port);
-    nvs_set_u16(h, "ov_to", g_ov_timeout);
-    nvs_set_u32(h, "ov_cache", g_ov_cache_ms);
-    nvs_set_u8(h, "ov_wu", g_ov_geom.wind_unit);
-    nvs_set_u8(h, "ov_tu", g_ov_geom.temp_unit);
-    nvs_set_u8(h, "ov_pu", g_ov_geom.press_unit);
-    nvs_set_u8(h, "ov_ru", g_ov_geom.rain_unit);
-    nvs_set_str(h, "ov_host", g_wx.host);
-    nvs_set_str(h, "ov_url", g_wx.url);
-    nvs_set_str(h, "ov_appk", g_wx.app_key);
-    nvs_set_str(h, "ov_apik", g_wx.api_key);
-    nvs_set_str(h, "ov_apis", g_wx.api_secret);
-    nvs_set_str(h, "ov_tok", g_wx.token);
-    nvs_set_str(h, "ov_sid", g_wx.station_id);
+    hp10_nvs_set_u8(h, "ov_en", g_ov_en);
+    hp10_nvs_set_u8(h, "ov_prov", g_ov_prov);
+    hp10_nvs_set_u8(h, "ov_sub", g_ov_sub);
+    hp10_nvs_set_u8(h, "ov_cln", g_ov_clean);
+    hp10_nvs_set_u16(h, "ov_port", g_wx.port);
+    hp10_nvs_set_u16(h, "ov_to", g_ov_timeout);
+    hp10_nvs_set_u32(h, "ov_cache", g_ov_cache_ms);
+    hp10_nvs_set_u8(h, "ov_wu", g_ov_geom.wind_unit);
+    hp10_nvs_set_u8(h, "ov_tu", g_ov_geom.temp_unit);
+    hp10_nvs_set_u8(h, "ov_pu", g_ov_geom.press_unit);
+    hp10_nvs_set_u8(h, "ov_ru", g_ov_geom.rain_unit);
+    hp10_nvs_set_str(h, "ov_host", g_wx.host);
+    hp10_nvs_set_str(h, "ov_url", g_wx.url);
+    hp10_nvs_set_str(h, "ov_appk", g_wx.app_key);
+    hp10_nvs_set_str(h, "ov_apik", g_wx.api_key);
+    hp10_nvs_set_str(h, "ov_apis", g_wx.api_secret);
+    hp10_nvs_set_str(h, "ov_tok", g_wx.token);
+    hp10_nvs_set_str(h, "ov_sid", g_wx.station_id);
     for (int i = 0; i < OV_EL_N; i++) {
         char k[12];
         snprintf(k, sizeof k, "ov_%s_e", el_tag[i]);
-        nvs_set_u8(h, k, g_ov_geom.en[i]);
+        hp10_nvs_set_u8(h, k, g_ov_geom.en[i]);
         snprintf(k, sizeof k, "ov_%s_a", el_tag[i]);
-        nvs_set_u8(h, k, g_ov_geom.an[i]);
+        hp10_nvs_set_u8(h, k, g_ov_geom.an[i]);
         snprintf(k, sizeof k, "ov_%s_x", el_tag[i]);
-        nvs_set_i16(h, k, g_ov_geom.ox[i]);
+        hp10_nvs_set_i16(h, k, g_ov_geom.ox[i]);
         snprintf(k, sizeof k, "ov_%s_y", el_tag[i]);
-        nvs_set_i16(h, k, g_ov_geom.oy[i]);
+        hp10_nvs_set_i16(h, k, g_ov_geom.oy[i]);
     }
     for (int i = 0; i < OV_SLOT_N; i++) {
         char k[12];
         snprintf(k, sizeof k, "ov_m%d_k", i);
-        nvs_set_u8(h, k, g_ov_geom.slot_meas[i]);
+        hp10_nvs_set_u8(h, k, g_ov_geom.slot_meas[i]);
     }
     /* One-shot migration: wipe the pre-multistation keys the first time we
      * save under the flat schema, then set a sentinel so later saves skip the
@@ -498,7 +499,7 @@ void hp10_overlay_cfg_save(nvs_handle_t h)
             };
             for (size_t i = 0; i < sizeof legacy / sizeof legacy[0]; i++)
                 nvs_erase_key(h, legacy[i]);
-            nvs_set_u8(h, "ov_mig", 1);
+            hp10_nvs_set_u8(h, "ov_mig", 1);
         }
     }
 }

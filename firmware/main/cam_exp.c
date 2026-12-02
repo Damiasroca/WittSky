@@ -13,6 +13,7 @@
 #include "cam_auto.h"
 #include "cam_exp.h"
 #include "hp10_bringup.h"
+#include "nvs_space.h"
 #include "sky_awb.h"
 
 static const char *TAG = "cam_exp";
@@ -497,16 +498,16 @@ void hp10_cam_exp_save(nvs_handle_t h)
 {
     if (!s_saved)
         return;
-    nvs_set_u8(h, "cam_exp_set", 1);
-    nvs_set_u8(h, "cam_aec", s_active.aec_on);
-    nvs_set_u16(h, "cam_aec_v", s_active.aec_value);
-    nvs_set_u8(h, "cam_aec2", s_active.aec2);
-    nvs_set_i8(h, "cam_ael", s_active.ae_level);
-    nvs_set_u8(h, "cam_agc", s_active.agc_on);
-    nvs_set_u8(h, "cam_agc_g", s_active.agc_gain);
-    nvs_set_u8(h, "cam_gceil", s_active.gain_ceiling);
-    nvs_set_u8(h, "cam_clkrc", s_active.clkrc);
-    nvs_set_u16(h, "cam_dummy", s_active.dummy_lines);
+    hp10_nvs_set_u8(h, "cam_exp_set", 1);
+    hp10_nvs_set_u8(h, "cam_aec", s_active.aec_on);
+    hp10_nvs_set_u16(h, "cam_aec_v", s_active.aec_value);
+    hp10_nvs_set_u8(h, "cam_aec2", s_active.aec2);
+    hp10_nvs_set_i8(h, "cam_ael", s_active.ae_level);
+    hp10_nvs_set_u8(h, "cam_agc", s_active.agc_on);
+    hp10_nvs_set_u8(h, "cam_agc_g", s_active.agc_gain);
+    hp10_nvs_set_u8(h, "cam_gceil", s_active.gain_ceiling);
+    hp10_nvs_set_u8(h, "cam_clkrc", s_active.clkrc);
+    hp10_nvs_set_u16(h, "cam_dummy", s_active.dummy_lines);
 }
 
 static bool ov2640_sensor(sensor_t *s)

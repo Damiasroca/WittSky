@@ -1,8 +1,8 @@
 {
   "code": 0,
   "data": {
-    "version": "WittSky_1.0.8",
-    "content": "Fixes night/day switching staying in night mode after sunrise with a long night preset.",
-    "attach1file": "https://raw.githubusercontent.com/Damiasroca/WittSky/main/WittSky_1.0.8.bin"
+    "version": "WittSky_1.0.9",
+    "content": "Frees NVS space left by the stock firmware so settings are kept after a reboot.",
+    "attach1file": "https://raw.githubusercontent.com/Damiasroca/WittSky/main/WittSky_1.0.9.bin"
   }
 }

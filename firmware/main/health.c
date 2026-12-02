@@ -21,6 +21,7 @@
 #include <time.h>
 
 #include "hp10_bringup.h"
+#include "nvs_space.h"
 #include "overlay.h"
 #include "pins.h"
 #include "sky_stats.h"
@@ -276,7 +277,7 @@ void hp10_factory_reset(void)
     nvs_handle_t h;
     if (nvs_open("hp10", NVS_READWRITE, &h) == ESP_OK) {
         nvs_erase_all(h);
-        nvs_commit(h);
+        hp10_nvs_commit(h);
         nvs_close(h);
     }
     rtc_clear();
@@ -431,6 +432,7 @@ void hp10_health_add_json(cJSON *o)
     hp10_overlay_wx_add_json(o);
     hp10_wifi_ap_add_json(o);
     hp10_ota_trial_add_json(o);
+    hp10_nvs_add_json(o);
     char sky[HP10_SKY_JSON_MAX];
     if (hp10_sky_latest(sky, sizeof sky))
         cJSON_AddRawToObject(o, "sky", sky);
