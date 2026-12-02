@@ -48,6 +48,8 @@ static const char *TAG = "autosw";
 #define TELEMETRY_MS      60000UL
 #define CAM_LOCK_MS       3000
 #define POLL_WINDOW_MS    120000UL
+/* Mean luma (0-255) above which a frame taken outside day mode is washed out. */
+#define NIGHT_WASHED_AVG  200
 /* Internal RAM is tight (about 12 KB free at runtime), and a task stack comes
  * out of it. 6 KB measured 3.8 KB of headroom. Do not grow it casually. */
 #define TASK_STACK        6144
@@ -761,8 +763,13 @@ static void switching_service(uint32_t now)
     mode = s_mode;
     is_low = (scene.status == SCENE_OK && scene.ev * 10.0f <= (float)cfg.low_ev_tenths) ||
              (scene.status == SCENE_CLIPPED_LOW && mode != HP10_MODE_NIGHT);
+    /* A long night preset saturates before the scene reaches the day EV:
+     * 2.8 s at 7x cannot read brighter than about EV -4.3. So outside day
+     * mode a washed-out frame counts as bright too. Night frames under
+     * street lights average 10-60. */
     is_high = (scene.status == SCENE_OK && scene.ev * 10.0f >= (float)cfg.high_ev_tenths) ||
-              (scene.status == SCENE_CLIPPED_HIGH && mode != HP10_MODE_DAY);
+              (mode != HP10_MODE_DAY &&
+               (scene.status == SCENE_CLIPPED_HIGH || luma.avg >= NIGHT_WASHED_AVG));
     if (mode != HP10_MODE_NIGHT && is_low) {
         if (s_low_count < 255)
             s_low_count++;

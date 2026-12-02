@@ -1,8 +1,8 @@
 {
   "code": 0,
   "data": {
-    "version": "WittSky_1.0.7",
-    "content": "Night exposures up to almost 3 s on the OV2640 using dummy lines at the normal sensor clock, so night frames can keep the gain low and avoid the horizontal stripes.",
-    "attach1file": "https://raw.githubusercontent.com/Damiasroca/WittSky/main/WittSky_1.0.7.bin"
+    "version": "WittSky_1.0.8",
+    "content": "Fixes night/day switching staying in night mode after sunrise with a long night preset.",
+    "attach1file": "https://raw.githubusercontent.com/Damiasroca/WittSky/main/WittSky_1.0.8.bin"
   }
 }
