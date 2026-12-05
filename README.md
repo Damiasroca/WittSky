@@ -1,76 +1,78 @@
 # WittSky
 
-Replacement firmware for the **Ecowitt HP10 / HP10X** sky camera. Runs on the camera's own ESP32 hardware, keeps the same 4 MB flash layout, and gives you a self-contained web UI instead of the stock cloud-tethered one.
+Replacement firmware for the Ecowitt HP10 / HP10X sky camera. It runs on the camera's own ESP32, keeps the stock 4 MB flash layout, and serves its own web UI, so the camera no longer depends on Ecowitt's cloud.
 
-Current release: **WittSky_1.0.9**. See `firmware/main/version.h`.
+The current release is WittSky_1.0.9 (see `firmware/main/version.h`).
 
 ![Ecowitt HP10 camera board, front side with the OV2640 lens module](./media/HP10_CAM.jpg)
-
----
 
 ## Disclaimer
 
 **Use at your own risk.** This is a hobby project, not an Ecowitt product. Flashing WittSky voids any warranty from Ecowitt and may permanently disable your camera if something goes wrong (bad flash, wrong image, brownout during OTA, unlucky reset, cosmic ray). If your camera stops booting, stops joining Wi-Fi, or otherwise turns into a paperweight, that is on you.
 
-Recovery is possible in almost every case, but it requires **opening the camera and soldering to the ESP32 module**. If you are not comfortable doing that, do not flash WittSky. See [Recovery — restoring stock firmware](#recovery--restoring-stock-firmware) below.
-
----
+Recovery is possible in almost every case, but it means opening the camera and soldering to the ESP32 module. If you're not comfortable doing that, don't flash WittSky. See [Recovery: restoring stock firmware](#recovery-restoring-stock-firmware) below.
 
 ## What it does well
 
-- **Runs entirely on the camera.** No cloud account is required. The full web UI (login, live stream, capture, network, upload settings, overlay, system, sky) is served from the ESP32 on port 80.
-- **Live MJPEG stream** on port 81 and single-shot `/capture` on port 80.
-- **Scheduled uploads** to Ecowitt.net or to any HTTP/HTTPS endpoint you choose (5 / 10 / 15 / 20 / 25 min intervals; custom URLs can also upload every 1 min).
-- **Weather overlay** on stills. Burns timestamp, wind, temperature, rain, and a compass rose (now a lighter 256 px image that needs less memory) into the JPEG from either a local Ecowitt gateway or the Ecowitt cloud API. The live stream stays clean.
-- **Ecowitt account integration.** Log in with your Ecowitt account and register the camera from the web UI; uploads then show up under your account like the stock camera did. The page also lists the other devices on the account.
-- **Manual exposure and gain, with automatic night/day switching.** Set exposure, gain and frame timing by hand for night shots, and let the camera switch between the day and night settings by itself when the scene gets dark or bright. On the OV2640, dummy lines stretch night exposures to almost 3 s at the normal sensor clock, so the gain can stay low and the horizontal stripes of high gain stay away. It is off until you turn it on, and it refuses settings that would make a frame take too long.
-- **One interface style.** A single stylesheet shared with the CAMERA_KERRY project.
-- **Time-zone-aware clock** with real sunrise / sunset from the saved location.
-- **Watchdog with reboot cap.** If the camera or uploads fail repeatedly it reboots itself, but stops after N reboots in an M-minute window so it doesn't boot-loop forever.
-- **OTA updates from the browser.** Either check a version-info URL (default: this repository's `ota.json`) or flash a `.bin` directly from your PC.
-- **mDNS** at `http://camera.local` (hostname configurable).
-- **WebSocket log stream** for debugging, at `ws://<camera>:82/ws/log`. Passwords and URL query strings are stripped from it.
-- **Built for tight memory.** The ESP32 has very little internal RAM, so Wi-Fi buffers live in PSRAM, long waits on the camera have time limits, and the OTA reboot still happens if a task can't be created.
+- Everything runs on the camera and no cloud account is needed. The ESP32 serves the web UI on port 80, with Overview, Camera, Network, Uploads, Overlay, Sky and System pages behind one login.
+- Live MJPEG stream at `http://<camera>:81/stream`, and single stills at `http://<camera>/capture`.
+- Scheduled uploads to Ecowitt.net or to any HTTP/HTTPS endpoint, every 5, 10, 15, 20 or 25 min. A custom URL can also upload every minute; Ecowitt.net won't take anything under 5 minutes. A custom upload is a plain `POST` of the JPEG (`Content-Type: image/jpeg`), plus an `X-Sky-Stats` JSON header when sky statistics are on.
+- You can log in with your Ecowitt account and register the camera from the Uploads page. Uploads then show up under your account the way they did with the stock firmware, and the page lists the other devices on the account.
+- A weather overlay on stills and uploads. The live stream stays clean.
+  - It reads from five sources: Ecowitt (local gateway or cloud API), Davis WeatherLink (WeatherLink Live on your network, or cloud v2), and Ambient Weather, Tempest and Weather Underground (cloud only). Only Ecowitt has been tested with a real station. The other four were written from each service's API documentation and should work, but nobody has tried them yet. If you use one, please report back.
+  - You pick up to five readings out of 27 measurements: wind, gust, direction, outdoor and indoor temperature and humidity, feels like, dew point, relative and absolute pressure, rain rate and hourly/daily/weekly/monthly totals, UV, solar, lightning distance and count, PM2.5, PM10, CO₂, AQI, soil moisture and temperature, leaf wetness. Anything the chosen station can't report is grayed out.
+  - It also draws a timestamp, a compass rose with a wind arrow coloured by speed (blue at 0 km/h up to red at 70 km/h), and a rain mark that only appears while the station reports rain.
+  - You place each element by dragging it on a 4:3 preview, which stores an anchor and an offset for it.
+  - Units are km/h, m/s, mph or kn; °C or °F; hPa, inHg or mmHg; mm or in.
+  - Readings are cached between frames so cloud services don't rate-limit you, and Check station fetches once and shows what came back.
+  - Ecowitt.net can get the original picture while stills and custom uploads keep the overlay.
+- Manual exposure and gain, with automatic night/day switching. You set exposure, gain, gain ceiling, sensor clock and dummy lines by hand, save them as the night preset, and the camera switches between night and day on its own using scene EV thresholds. Day mode keeps the same image settings but turns auto exposure and auto gain back on. On the OV2640, dummy lines stretch a night exposure to almost 3 s at the normal sensor clock, which lets the gain stay below the 8× stage where horizontal stripes start. A washed-out frame (mean luma ≥ 200) counts as bright, so a long night preset still goes back to day after sunrise. Switching is off until you turn it on, and the camera refuses settings that would make a frame take longer than 3 s.
+- White balance: Auto, the sensor's Sunny, Cloudy, Office and Home modes, and up to four presets of your own. Calibrate from sky matches auto white balance on the sky area and saves the result as a preset.
+- The clock syncs over NTP and uses the full IANA time-zone list, so DST switches by itself. Sunrise and sunset come from the saved location.
+- The `HP10-WIFIxxxx` access point can turn off 5 minutes after the camera joins your router, or stay off. It always comes back when the router link is down, so you can't lock yourself out.
+- A watchdog reboots the camera after repeated camera failures, repeated upload failures, or when the web UI on port 80 stops answering for 2 minutes. After N reboots in an M-minute window it stops, so it doesn't boot-loop forever.
+- OTA updates from the browser: check a version-info URL (by default this repository's `ota.json`) or flash a `.bin` from your PC. The camera also checks the URL once a day, and from 1.0.10, with Auto upgrade turned on (System page, off by default), it installs what it finds. It only ever installs a build newer than the one it's running.
+- Bad updates roll back. Cameras installed through the OTA spoof keep Ecowitt's bootloader, which never rolls back, so WittSky checks itself: if a new image doesn't confirm within 3 boots, the camera returns to the last image that worked. It never falls back to the stock firmware.
+- Settings survive a reboot. A camera converted from stock can arrive with NVS almost full of stock Wi-Fi data, which made every save fail silently before 1.0.9. WittSky now frees that space at boot when it runs low, checks every write, and reports NVS usage in `/get_health`.
+- mDNS at `http://camera.local` (the hostname is configurable).
+- A WebSocket log stream for debugging at `ws://<camera>:82/ws/log`, with a selectable level. Passwords and URL query strings are stripped from it.
+- It copes with the ESP32's very small internal RAM: Wi-Fi buffers live in PSRAM, long waits on the camera time out, and the reboot after an OTA still happens if a task can't be created.
 
 ## What it barely does
 
-- **Sky statistics.** Off by default. When you enable it, the firmware decodes each JPEG to a small buffer and computes cloud fraction, saturation, luma, sharpness, exposure, gain, and a relative "light index". It is genuinely useful for tracking daytime sky conditions, but it is **not calibrated**: the cloud-vs-blue threshold is a fixed R/B ratio, the light index is relative not lux, and cloud numbers are withheld outside daylight or when the sky mask lands on a roof. Treat the numbers as trends, not measurements.
+- Sky statistics. They're off by default. When you turn them on, the firmware decodes each JPEG to a small buffer and computes cloud fraction, saturation, luma, sharpness, exposure, gain, and a relative "light index" inside a sky rectangle you drag on the Sky page. They're useful for following daytime sky conditions, but they aren't calibrated: the cloud-vs-blue threshold is a fixed R/B ratio, the light index is relative rather than lux, and cloud numbers are withheld outside daylight or when the sky mask lands on a roof. Read them as trends, not measurements.
 
 ## What it does not do
 
-- No SD card, no local image storage. Every capture is either streamed live or posted to a remote endpoint.
-- No PTZ, no motion detection.
-- No HTTPS server on the camera itself (only the OTA / upload clients speak TLS).
-
----
+- No SD card and no local image storage. Every capture is either streamed live or posted to a remote endpoint.
+- No PTZ and no motion detection.
+- No HTTPS server on the camera itself. Only the OTA, upload and weather clients use TLS.
 
 ## Hardware
 
 - ESP32-WROOM-32D, 4 MB flash, external PSRAM
 - OV2640 camera sensor (parallel DVP)
-- 2.4 GHz Wi-Fi only
+- 2.4 GHz Wi-Fi only, transmit power capped at 15 dBm
 
-Detailed pinout, boot sequence, and the reason for the 15 dBm PHY cap are in `README.old.md`. If you are just installing WittSky, you do not need to know that.
-
----
+WittSky uses the stock partition table unchanged (`firmware/partitions.csv`, dumped from a live camera): two 1792 KB app slots at `0x10000` and `0x1d0000`, and no factory partition.
 
 ## Installation
 
-There are two paths, in order of preference:
+There are two ways to install it. Try option A first.
 
-### Option A — OTA spoofing (no soldering)
+### Option A: OTA spoofing (no soldering)
 
-**Recommended for the first install** if your camera still boots stock firmware and can join a Wi-Fi network.
+Use this for the first install if your camera still runs the stock firmware and can join a Wi-Fi network.
 
-You bring up a small local network on your PC that impersonates Ecowitt's OTA servers. The camera checks for a "new version", is told WittSky is available, and downloads it into the inactive OTA slot exactly the same way it would a stock update.
+You set up a small local network on your PC that pretends to be Ecowitt's OTA servers. The camera asks for a new version, is told WittSky is available, and downloads it into its inactive OTA slot the same way it would a stock update.
 
-Full walkthrough: **[OTA_SPOOF/README.md](./OTA_SPOOF/README.md)**.
+The full walkthrough is in [OTA_SPOOF/README.md](./OTA_SPOOF/README.md).
 
-Point the spoof's `FW_PATH` at the release binary — either `firmware/build/WittSky_1.0.5.bin` after building locally, or the `WittSky_1.0.5.bin` attached to the [GitHub release](https://github.com/Damiasroca/WittSky/releases).
+Point the spoof's `FW_PATH` at the release binary: `WittSky_1.0.9.bin` from the root of this repository or the [GitHub release](https://github.com/Damiasroca/WittSky/releases), or `firmware/build/WittSky_1.0.9.bin` if you built it yourself.
 
-### Option B — Serial flash
+### Option B: Serial flash
 
-Requires the camera to be open and a USB-UART adapter wired to the ESP32 module. See the pinout in the [Recovery](#recovery--restoring-stock-firmware) section — the pads are the same.
+You need the camera open and a USB-UART adapter wired to the ESP32 module. The pads are the same ones used for [recovery](#recovery-restoring-stock-firmware).
 
 From an ESP-IDF 5.x exported shell, in `firmware/`:
 
@@ -79,98 +81,92 @@ idf.py set-target esp32
 idf.py -p <PORT> flash monitor
 ```
 
-Once WittSky is on the camera, later updates use the System page.
-
----
+Once WittSky is on the camera, later updates go through the System page.
 
 ## First-time configuration
 
 After WittSky is running:
 
-1. **Connect.** Join the open Wi-Fi network `HP10-WIFIxxxx` (where `xxxx` is the last two bytes of the MAC), open `http://192.168.4.1/`, log in with any password (the first login sets no password).
-2. **Network.** Scan and join your 2.4 GHz router. Once the page shows a station IP, `http://camera.local` also works.
-3. **Capture.** Set latitude, longitude, and your IANA time zone. Wait for the date field to show a real clock — sunrise and sunset will fill in.
-4. **Uploads.** Either register with Ecowitt.net and enable "Ecowitt.net", or set a "Custom URL" endpoint. Choose an interval.
-5. **Camera.** Frame the shot, save. Reboot if you changed the resolution.
-6. **System.** Set a login / AP password (this reboots the camera; the same password guards both the AP and login). Optionally adjust watchdog thresholds, enable the log stream.
+1. Join the open Wi-Fi network `HP10-WIFIxxxx` (`xxxx` is the last two bytes of the MAC) and open `http://192.168.4.1/`. Until you set a password, any login works.
+2. On the Network page, scan for your 2.4 GHz router and join it. Once the page shows a station IP, `http://camera.local` works too. You can also set the access point to turn itself off here.
+3. On the System page, set latitude, longitude and your time zone, then wait for the clock to show the real time; sunrise and sunset fill in from it. Set a login and AP password (8 to 63 letters or numbers). The same password protects both the access point and the login, and saving it reboots the camera. You can also adjust the watchdog and turn on the log stream here.
+4. On the Camera page, frame the shot and save. Reboot if you changed the resolution. Night/day switching and white balance are set up here too.
+5. On the Uploads page, either log in with your Ecowitt account, register the camera and enable Ecowitt.net, or set a custom URL. Then choose an interval.
+6. Optionally, on the Overlay page, pick your station, enter its keys and press Check station. Then choose the readings and drag them into place.
 
-**Upload now** on the Status page is the fastest way to prove the upload path before waiting for the first scheduled capture.
+Upload now on the Overview page is the quickest way to test the upload path without waiting for the first scheduled capture.
 
----
+Restore default on the System page wipes every setting and reboots.
 
-## Recovery — restoring stock firmware
+## Recovery: restoring stock firmware
 
-If WittSky won't boot, won't join Wi-Fi, or the camera is otherwise unreachable, you can always restore the stock Ecowitt firmware over serial. The image is in [`StockFirmwarev1.1.1/HP10_V1.1.1.bin`](./StockFirmwarev1.1.1/HP10_V1.1.1.bin).
+If WittSky won't boot or join Wi-Fi, or you can't reach the camera at all, you can restore the stock Ecowitt firmware over serial. The image is in [`StockFirmwarev1.1.1/HP10_V1.1.1.bin`](./StockFirmwarev1.1.1/HP10_V1.1.1.bin).
 
 ### 1. Open the camera
 
-Take the camera apart to expose the ESP32-WROOM-32D module. The pads you need are on the right edge and bottom of the board:
+Take the camera apart to reach the ESP32-WROOM-32D module. The pads you need are on the right edge and along the bottom of the board:
 
 ![HP10 UART pads and download-mode pins](./media/HP10.jpg)
 
-The pads used for recovery are:
-
 | Pad | Purpose |
 | --- | --- |
-| **TX** | Serial data, device → PC |
-| **RX** | Serial data, PC → device |
-| **GROUND** | Signal ground (either of the two labeled pads works) |
-| **GPIO0** | Momentarily jumper to GROUND to enter download mode |
-| **+5V** | Power. This is the only supply pad on the board |
+| TX | Serial data, device → PC |
+| RX | Serial data, PC → device |
+| GROUND | Signal ground (either of the two labeled pads works) |
+| GPIO0 | Jumper briefly to GROUND to enter download mode |
+| +5V | Power. This is the only supply pad on the board |
 
 ### 2. Wire a USB-UART adapter
 
-The adapter used here is the [DFRobot Rainbow Link](https://wiki.dfrobot.com/tel0190/). Its TTL port and 5 V output go to the pads below.
+These instructions use the [DFRobot Rainbow Link](https://wiki.dfrobot.com/tel0190/). Wire its TTL port and 5 V output to the board like this:
 
-- Adapter **TX → RX** (on the board)
-- Adapter **RX → TX** (on the board)
-- Adapter **GND → GROUND**
-- Adapter **5 V → +5V** (this is how the board is powered)
+- Adapter TX to RX on the board
+- Adapter RX to TX on the board
+- Adapter GND to GROUND
+- Adapter 5 V to +5V, which is how the board gets power
 
 ### 3. Put the ESP32 in download mode
 
-The stock bootloader only enters "wait for esptool" mode when GPIO0 is low at reset:
+The stock bootloader only waits for esptool when GPIO0 is low at reset:
 
-1. Jumper **GPIO0 → GROUND** with a wire or tweezers.
-2. Power the camera on (or press its reset button while the jumper is held).
+1. Jumper GPIO0 to GROUND with a wire or tweezers.
+2. Power the camera on, or press its reset button while you hold the jumper.
 3. Remove the jumper.
 
-The chip is now waiting for a serial command on the UART.
+The chip is now waiting for commands on the UART.
 
 ### 4. Flash stock firmware
 
-The stock image is an app-only image (~1.1 MB) that lives at OTA slot 0, offset `0x10000`:
+The stock image is app-only (about 1.1 MB) and belongs in OTA slot 0, at `0x10000`. Writing it there isn't enough by itself. The boot selection (`otadata`, at `0xd000`) usually still points at slot 1, because the OTA spoof and every WittSky update install into whichever slot isn't running, so the camera would keep starting WittSky. Erasing `otadata` makes the bootloader fall back to slot 0.
+
+Run both commands in this order. If either one can't find the chip, the module isn't in download mode: repeat step 3, holding the jumper a little longer, and run that command again.
 
 ```bash
+python -m esptool --chip esp32 -p <PORT> -b 460800 erase_region 0xd000 0x2000
 python -m esptool --chip esp32 -p <PORT> -b 460800 write_flash 0x10000 StockFirmwarev1.1.1/HP10_V1.1.1.bin
 ```
 
 Or, if you have ESP-IDF exported:
 
 ```bash
+esptool.py --chip esp32 -p <PORT> -b 460800 erase_region 0xd000 0x2000
 esptool.py --chip esp32 -p <PORT> -b 460800 write_flash 0x10000 StockFirmwarev1.1.1/HP10_V1.1.1.bin
 ```
 
-Then power-cycle the camera (or reset without the GPIO0 jumper). It should come back up as a stock HP10 with its original `HP10-WIFI` access point.
-
-If serial `write_flash` fails to detect the chip, the module is not in download mode — repeat step 3 with a slightly longer jumper time.
-
----
+Then power-cycle the camera, or reset it without the GPIO0 jumper. It should come back as a stock HP10 with its original `HP10-WIFI` access point.
 
 ## Building from source
 
-Requires **ESP-IDF 5.x** (tested with 5.5). From an exported IDF shell, in `firmware/`:
+You need ESP-IDF 5.x (tested with 5.5). From an exported IDF shell, in `firmware/`:
 
 ```bash
 idf.py set-target esp32
 idf.py build
 ```
 
-`idf.py set-target esp32` regenerates `firmware/sdkconfig` from `sdkconfig.defaults`. An old `firmware/sdkconfig` overrides the defaults, so after pulling changes to `sdkconfig.defaults` (for example the Wi-Fi/lwIP-in-PSRAM setting that keeps internal RAM free) run it again or delete `firmware/sdkconfig`.
+`idf.py set-target esp32` regenerates `firmware/sdkconfig` from `sdkconfig.defaults`. An existing `firmware/sdkconfig` takes priority over the defaults, so after pulling changes to `sdkconfig.defaults` (such as the setting that puts Wi-Fi and lwIP buffers in PSRAM to keep internal RAM free), run it again or delete `firmware/sdkconfig`.
 
-Output is `firmware/build/hp10_bringup.bin` (renamed to `firmware/build/WittSky_<version>.bin` by a post-build step). The version string comes from `HP10_VERSION` in `firmware/main/version.h`.
-
----
+The build writes `firmware/build/hp10_bringup.bin`, and a post-build step copies it to `firmware/build/WittSky_<version>.bin`, named after `HP10_VERSION` in `firmware/main/version.h`.
 
 ## Repository layout
 
@@ -179,7 +175,8 @@ firmware/              ESP-IDF project (main app + embedded web UI)
 firmware/web/          Web UI source (HTML / CSS / JS embedded into the app)
 OTA_SPOOF/             PC-side scripts to install WittSky without opening the camera
 StockFirmwarev1.1.1/   Ecowitt HP10 V1.1.1 image for recovery
-tools/                 Overlay-asset regeneration script and preview overlay tool
+tools/                 Overlay-asset generator, overlay preview and overlay layout tests
 media/                 README photos and overlay source images
+WittSky_<version>.bin  Published release images, served to cameras by ota.json
 ota.json               Manifest served to WittSky clients checking for updates
 ```
