@@ -2,7 +2,7 @@
 
 Replacement firmware for the Ecowitt HP10 / HP10X sky camera. It runs on the camera's own ESP32, keeps the stock 4 MB flash layout, and serves its own web UI, so the camera no longer depends on Ecowitt's cloud.
 
-The current release is WittSky_1.0.9 (see `firmware/main/version.h`).
+The current release is WittSky_1.0.10 (see `firmware/main/version.h`).
 
 ![Ecowitt HP10 camera board, front side with the OV2640 lens module](./media/HP10_CAM.jpg)
 
@@ -68,7 +68,7 @@ You set up a small local network on your PC that pretends to be Ecowitt's OTA se
 
 The full walkthrough is in [OTA_SPOOF/README.md](./OTA_SPOOF/README.md).
 
-Point the spoof's `FW_PATH` at the release binary: `WittSky_1.0.9.bin` from the root of this repository or the [GitHub release](https://github.com/Damiasroca/WittSky/releases), or `firmware/build/WittSky_1.0.9.bin` if you built it yourself.
+Point the spoof's `FW_PATH` at the release binary: `WittSky_1.0.10.bin` from the root of this repository or the [GitHub release](https://github.com/Damiasroca/WittSky/releases), or `firmware/build/WittSky_1.0.10.bin` if you built it yourself.
 
 ### Option B: Serial flash
 

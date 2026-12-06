@@ -20,7 +20,7 @@ Your PC runs four small services for this: a Wi-Fi access point, DHCP (so the ca
 - Windows 11.
 - A USB Wi-Fi adapter that can host a network. Most built-in laptop radios can't, so check yours first (next section).
 - Python 3 on `PATH`.
-- The WittSky application image, for example `WittSky_1.0.9.bin` from a local build (`firmware/build/`) or from the GitHub release. It has to be the app `.bin`, not an ELF and not a full-chip dump.
+- The WittSky application image, for example `WittSky_1.0.10.bin` from a local build (`firmware/build/`) or from the GitHub release. It has to be the app `.bin`, not an ELF and not a full-chip dump.
 - The camera still running stock firmware, with its web page reachable on its own `HP10-WIFI` network, so you can point it at the lab network and start the upgrade.
 
 ## 1. Check that the adapter can host a network
@@ -78,7 +78,7 @@ From the `OTA_SPOOF` folder, copy the example settings and put the image next to
 ```powershell
 cd OTA_SPOOF
 copy settings.env.example settings.env
-copy ..\firmware\build\WittSky_1.0.9.bin firmware\fw.bin
+copy ..\firmware\build\WittSky_1.0.10.bin firmware\fw.bin
 ```
 
 `firmware\` under `OTA_SPOOF` is the default location, and git ignores it. If you'd rather serve the build output directly, set `FW_PATH` in `settings.env` to that file. A relative path is resolved from the `OTA_SPOOF` folder.

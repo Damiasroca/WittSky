@@ -44,6 +44,7 @@ void hp10_url_redact(char *dst, size_t n, const char *url)
 }
 
 char    g_ota_url[HP10_UPLOAD_URL_MAX] = HP10_OTA_CHECK_URL;
+bool    g_ota_auto;
 _Static_assert(sizeof(HP10_OTA_CHECK_URL) <= HP10_UPLOAD_URL_MAX, "OTA check URL longer than 127 characters");
 
 bool hp10_upload_url_ok(const char *url)
@@ -99,6 +100,9 @@ void hp10_cfg_load(void)
     n = sizeof g_ota_url;
     if (nvs_get_str(h, "ota_url", g_ota_url, &n) != ESP_OK)
         strlcpy(g_ota_url, HP10_OTA_CHECK_URL, sizeof g_ota_url);
+    uint8_t ota_auto = 0;
+    nvs_get_u8(h, "ota_auto", &ota_auto);
+    g_ota_auto = ota_auto != 0;
     uint8_t wsen = 0, wslvl = 3;
     nvs_get_u8(h, "wsl_en", &wsen);
     nvs_get_u8(h, "wsl_lvl", &wslvl);
@@ -171,6 +175,7 @@ void hp10_cfg_save(void)
     hp10_nvs_set_str(h, "ssid", g_szStaSsid);
     hp10_nvs_set_str(h, "pwd", g_szStaPwd);
     hp10_nvs_set_str(h, "ota_url", g_ota_url);
+    hp10_nvs_set_u8(h, "ota_auto", g_ota_auto ? 1 : 0);
     hp10_nvs_set_u8(h, "wsl_en", g_ws_log_en ? 1 : 0);
     hp10_nvs_set_u8(h, "wsl_lvl", g_ws_log_level);
     hp10_nvs_set_str(h, "wsl_url", g_ws_log_url);

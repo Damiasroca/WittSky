@@ -30,6 +30,7 @@ extern uint8_t g_ost_interval; /* UI value: 0=off, 1=5 min, … 5=25 min, 6=1 mi
 #define HP10_OST_1MIN 6
 uint32_t hp10_ost_minutes(uint8_t ost);
 extern char    g_ota_url[HP10_UPLOAD_URL_MAX];
+extern bool    g_ota_auto; /* the daily check installs what it finds */
 
 extern bool    g_ws_log_en;
 extern char    g_ws_log_url[HP10_UPLOAD_URL_MAX];

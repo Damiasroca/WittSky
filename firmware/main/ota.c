@@ -342,6 +342,22 @@ static void delay_ms(uint32_t ms)
     }
 }
 
+/* An image still on trial cannot update (see s_trial). The first check can
+ * land before the confirm about 30 s after boot, so wait up to 10 min. A
+ * failed download is retried at the next daily check, not sooner. */
+static void ota_auto_install(void)
+{
+    int rc = hp10_ota_start();
+    for (int i = 0; rc == -2 && i < 20; i++) {
+        vTaskDelay(pdMS_TO_TICKS(OTA_POLL_WAIT_MS));
+        rc = hp10_ota_start();
+    }
+    if (rc == 1)
+        ESP_LOGI(TAG, "auto install %s", s_ver);
+    else
+        ESP_LOGW(TAG, "auto install did not start (%d)", rc);
+}
+
 static void ota_poll_task(void *arg)
 {
     (void)arg;
@@ -352,6 +368,8 @@ static void ota_poll_task(void *arg)
         int rc = ota_check_guarded(true);
         if (rc < 0)
             ESP_LOGW(TAG, "periodic check failed, retry in 30 min");
+        else if (rc == 1 && g_ota_auto)
+            ota_auto_install();
         delay_ms(rc < 0 ? OTA_POLL_FAIL_MS : OTA_POLL_OK_MS);
     }
 }

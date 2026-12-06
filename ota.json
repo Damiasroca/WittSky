@@ -1,8 +1,8 @@
 {
   "code": 0,
   "data": {
-    "version": "WittSky_1.0.9",
-    "content": "Frees NVS space left by the stock firmware so settings are kept after a reboot.",
-    "attach1file": "https://raw.githubusercontent.com/Damiasroca/WittSky/main/WittSky_1.0.9.bin"
+    "version": "WittSky_1.0.10",
+    "content": "Auto upgrade on the System page now installs updates found by the daily check.",
+    "attach1file": "https://raw.githubusercontent.com/Damiasroca/WittSky/main/WittSky_1.0.10.bin"
   }
 }

@@ -479,7 +479,7 @@ static esp_err_t get_device_info(httpd_req_t *req)
     if (guest_json(req))
         return ESP_OK;
     cJSON *o = cJSON_CreateObject();
-    cJSON_AddNumberToObject(o, "upgrade", 0);
+    cJSON_AddNumberToObject(o, "upgrade", g_ota_auto ? 1 : 0);
     cJSON_AddNumberToObject(o, "apAuto", g_ap_auto ? 1 : 0);
     cJSON_AddNumberToObject(o, "apOn", g_ap_on ? 1 : 0);
     cJSON_AddNumberToObject(o, "newVersion", hp10_ota_has_update() ? 1 : 0);
@@ -554,6 +554,9 @@ static esp_err_t set_device_info(httpd_req_t *req)
             return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad ota url");
         }
     }
+    it = cJSON_GetObjectItem(in, "upgrade");
+    if (it)
+        g_ota_auto = json_num(it) != 0;
     it = cJSON_GetObjectItem(in, "apAuto");
     if (it)
         g_ap_auto = json_num(it) != 0;
