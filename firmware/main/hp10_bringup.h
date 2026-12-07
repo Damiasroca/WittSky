@@ -25,8 +25,20 @@ extern void        *g_cam_mu;
 extern bool    g_upload_en;
 extern bool    g_ecowitt_en; /* stock rtpmedia POST; exclusive with g_upload_en */
 extern char    g_upload_url[HP10_UPLOAD_URL_MAX];
+/* Plain FTP upload; exclusive with the custom URL and Ecowitt. */
+#define HP10_FTP_HOST_MAX 64
+#define HP10_FTP_USER_MAX 64
+#define HP10_FTP_PASS_MAX 64
+#define HP10_FTP_PATH_MAX 128
+extern bool     g_ftp_en;
+extern char     g_ftp_host[HP10_FTP_HOST_MAX];
+extern uint16_t g_ftp_port;
+extern char     g_ftp_user[HP10_FTP_USER_MAX];
+extern char     g_ftp_pass[HP10_FTP_PASS_MAX];
+extern char     g_ftp_path[HP10_FTP_PATH_MAX]; /* remote file, strftime tokens allowed */
+extern bool     g_ftp_tmp;                     /* upload as name.part, then rename */
 extern uint8_t g_ost_interval; /* UI value: 0=off, 1=5 min, … 5=25 min, 6=1 min */
-/* 1 min is for the custom URL only; Ecowitt.net keeps the stock 5 min floor. */
+/* 1 min is for the custom URL and FTP; Ecowitt.net keeps the stock 5 min floor. */
 #define HP10_OST_1MIN 6
 uint32_t hp10_ost_minutes(uint8_t ost);
 extern char    g_ota_url[HP10_UPLOAD_URL_MAX];
@@ -61,6 +73,10 @@ bool      hp10_sta_has_ip(void);
 void      hp10_cfg_load(void);
 void      hp10_cfg_save(void);
 bool      hp10_upload_url_ok(const char *url);
+bool      hp10_ftp_host_ok(const char *s);
+bool      hp10_ftp_text_ok(const char *s, size_t max); /* printable, no CR/LF */
+bool      hp10_ftp_path_ok(const char *s);
+bool      hp10_ftp_cfg_ok(void);
 void      hp10_upload_start(void);
 esp_err_t hp10_upload_run_now(uint32_t wait_ms);
 

@@ -31,6 +31,7 @@
 						<div class="dest">
 							<label class="check"><input type="radio" name="dest" value="off" /> Off</label>
 							<label class="check"><input type="radio" name="dest" value="custom" /> Custom URL</label>
+							<label class="check"><input type="radio" name="dest" value="ftp" /> FTP</label>
 							<label class="check"><input type="radio" name="dest" value="eco" /> Ecowitt.net</label>
 						</div>
 						<div class="hint">Uploads use this camera MAC. For Ecowitt.net, register the camera with the account below.</div>
@@ -46,11 +47,38 @@
 							<option value="4">20</option>
 							<option value="5">25</option>
 						</select>
-						<div class="hint" id="ost-hint" style="display:none">Ecowitt.net accepts 5 minutes or more. 1 minute is for a custom URL only.</div>
+						<div class="hint" id="ost-hint" style="display:none">Ecowitt.net accepts 5 minutes or more. 1 minute is for a custom URL or FTP only.</div>
 					</div>
 					<div class="field wide" id="url-field">
 						<label class="field-label" for="upload_url">Upload URL</label>
 						<input type="text" id="upload_url" maxlength="127" placeholder="http://192.168.1.10/upload" />
+					</div>
+					<div class="field ftp-field">
+						<label class="field-label" for="ftp_host">FTP server</label>
+						<input type="text" id="ftp_host" maxlength="63" placeholder="ftp.example.com" autocomplete="off" />
+					</div>
+					<div class="field ftp-field">
+						<label class="field-label" for="ftp_port">Port</label>
+						<input type="number" id="ftp_port" min="1" max="65535" value="21" />
+					</div>
+					<div class="field ftp-field">
+						<label class="field-label" for="ftp_user">User</label>
+						<input type="text" id="ftp_user" maxlength="63" placeholder="anonymous" autocomplete="off" />
+					</div>
+					<div class="field ftp-field">
+						<label class="field-label" for="ftp_pass">Password</label>
+						<input type="password" id="ftp_pass" maxlength="63" autocomplete="new-password" />
+						<div class="hint" id="ftp-pass-hint"></div>
+					</div>
+					<div class="field wide ftp-field">
+						<label class="field-label" for="ftp_path">File path</label>
+						<input type="text" id="ftp_path" maxlength="127" placeholder="/webcam/sky.jpg" />
+						<div class="hint">The same name each time replaces the picture. Date codes such as <code>sky/%Y%m%d/%H%M.jpg</code> keep every picture and need the clock set. Missing folders are created.</div>
+					</div>
+					<div class="field wide ftp-field">
+						<label class="check"><input type="checkbox" id="ftp_tmp" /> Upload under a temporary name, then rename</label>
+						<div class="hint">A web page showing the picture never catches it half written. Turn it off if the account may not rename or delete files.</div>
+						<div class="hint">Plain FTP, passive mode. The password is sent unencrypted.</div>
 					</div>
 				</div>
 				<div class="btn-box">
@@ -108,6 +136,9 @@
 	function showDest() {
 		let d = destValue()
 		document.querySelector('#url-field').style.display = d === 'custom' ? '' : 'none'
+		document.querySelectorAll('.ftp-field').forEach(function (el) {
+			el.style.display = d === 'ftp' ? '' : 'none'
+		})
 		document.querySelector('#eco-card').style.display = d === 'eco' ? '' : 'none'
 		let eco = d === 'eco'
 		let sel = document.querySelector('#ost_interval')
@@ -135,15 +166,22 @@
 				paintUploadStatus(res.no_uploaded)
 				document.querySelector('#ost_interval').value = res.ost_interval
 				document.querySelector('#upload_url').value = res.upload_url || ''
+				document.querySelector('#ftp_host').value = res.ftp_host || ''
+				document.querySelector('#ftp_port').value = res.ftp_port || 21
+				document.querySelector('#ftp_user').value = res.ftp_user || ''
+				document.querySelector('#ftp_pass').value = ''
+				document.querySelector('#ftp-pass-hint').innerText = res.ftp_pass_set == 1 ? 'Password is saved. Leave blank to keep it.' : ''
+				document.querySelector('#ftp_path').value = res.ftp_path || ''
+				document.querySelector('#ftp_tmp').checked = res.ftp_tmp != 0
 				let custom = res.upload_en == 1
 				let eco = res.ecowitt_en == 1
+				let ftp = res.ftp_en == 1
+				let on = (custom ? 1 : 0) + (eco ? 1 : 0) + (ftp ? 1 : 0)
 				let want = ''
-				if (custom && !eco)
-					want = 'custom'
-				else if (eco && !custom)
-					want = 'eco'
-				else if (!custom && !eco)
+				if (on === 0)
 					want = 'off'
+				else if (on === 1)
+					want = custom ? 'custom' : (eco ? 'eco' : 'ftp')
 				document.querySelectorAll('input[name="dest"]').forEach(function (r) {
 					r.checked = r.value === want
 				})
@@ -162,12 +200,26 @@
 			toast({ txt: 'Choose a destination', type: 'error' })
 			return
 		}
+		let host = document.querySelector('#ftp_host').value.trim()
+			.replace(/^ftp:\/\//i, '').replace(/\/.*$/, '')
 		let data = {
 			ost_interval: document.querySelector('#ost_interval').value,
 			upload_en: d === 'custom' ? 1 : 0,
 			ecowitt_en: d === 'eco' ? 1 : 0,
+			ftp_en: d === 'ftp' ? 1 : 0,
 			upload_url: document.querySelector('#upload_url').value
 		}
+		/* Only with FTP chosen: the camera keeps its saved FTP settings
+		 * otherwise, and a half-typed hidden field cannot block the save. */
+		if (d === 'ftp')
+			Object.assign(data, {
+				ftp_host: host,
+				ftp_port: document.querySelector('#ftp_port').value || 21,
+				ftp_user: document.querySelector('#ftp_user').value.trim(),
+				ftp_pass: document.querySelector('#ftp_pass').value,
+				ftp_path: document.querySelector('#ftp_path').value.trim(),
+				ftp_tmp: document.querySelector('#ftp_tmp').checked ? 1 : 0
+			})
 		ajax({
 			method: 'post',
 			url: '/set_ws_settings',

@@ -19,12 +19,18 @@ static const char *TAG = "upload";
 
 bool want_custom(void)
 {
-    return g_upload_en && !g_ecowitt_en && hp10_upload_url_ok(g_upload_url);
+    return g_upload_en && !g_ecowitt_en && !g_ftp_en &&
+           hp10_upload_url_ok(g_upload_url);
 }
 
 bool want_ecowitt(void)
 {
-    return g_ecowitt_en && !g_upload_en;
+    return g_ecowitt_en && !g_upload_en && !g_ftp_en;
+}
+
+bool want_ftp(void)
+{
+    return g_ftp_en && !g_upload_en && !g_ecowitt_en && hp10_ftp_cfg_ok();
 }
 
 const char *dest_name(void)
@@ -33,6 +39,8 @@ const char *dest_name(void)
         return "ecowitt";
     if (want_custom())
         return "custom";
+    if (want_ftp())
+        return "ftp";
     return "none";
 }
 
@@ -55,10 +63,12 @@ void log_cfg(const char *when)
 {
     char safe[96];
     hp10_url_redact(safe, sizeof safe, g_upload_url);
-    ESP_LOGI(TAG, "%s dest=%s eco=%d custom=%d ost=%u (%u min) url='%s' cam=%d sta=%d",
+    ESP_LOGI(TAG, "%s dest=%s eco=%d custom=%d ftp=%d ost=%u (%u min) url='%s' "
+             "ftp='%s:%u %s' cam=%d sta=%d",
              when, dest_name(), g_ecowitt_en ? 1 : 0, g_upload_en ? 1 : 0,
+             g_ftp_en ? 1 : 0,
              g_ost_interval, (unsigned)hp10_ost_minutes(g_ost_interval),
-             safe,
+             safe, g_ftp_host, (unsigned)g_ftp_port, g_ftp_path,
              g_bCameraOk ? 1 : 0, hp10_sta_has_ip() ? 1 : 0);
 }
 

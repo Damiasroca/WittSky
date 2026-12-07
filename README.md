@@ -2,7 +2,7 @@
 
 Replacement firmware for the Ecowitt HP10 / HP10X sky camera. It runs on the camera's own ESP32, keeps the stock 4 MB flash layout, and serves its own web UI, so the camera no longer depends on Ecowitt's cloud.
 
-The current release is WittSky_1.0.10 (see `firmware/main/version.h`).
+The current release is WittSky_1.0.11 (see `firmware/main/version.h`).
 
 ![Ecowitt HP10 camera board, front side with the OV2640 lens module](./media/HP10_CAM.jpg)
 
@@ -16,7 +16,8 @@ Recovery is possible in almost every case, but it means opening the camera and s
 
 - Everything runs on the camera and no cloud account is needed. The ESP32 serves the web UI on port 80, with Overview, Camera, Network, Uploads, Overlay, Sky and System pages behind one login.
 - Live MJPEG stream at `http://<camera>:81/stream`, and single stills at `http://<camera>/capture`.
-- Scheduled uploads to Ecowitt.net or to any HTTP/HTTPS endpoint, every 5, 10, 15, 20 or 25 min. A custom URL can also upload every minute; Ecowitt.net won't take anything under 5 minutes. A custom upload is a plain `POST` of the JPEG (`Content-Type: image/jpeg`), plus an `X-Sky-Stats` JSON header when sky statistics are on.
+- Scheduled uploads to Ecowitt.net, to any HTTP/HTTPS endpoint, or to an FTP server, every 5, 10, 15, 20 or 25 min. A custom URL or FTP can also upload every minute; Ecowitt.net won't take anything under 5 minutes. A custom upload is a plain `POST` of the JPEG (`Content-Type: image/jpeg`), plus an `X-Sky-Stats` JSON header when sky statistics are on.
+- FTP uploads use plain FTP in passive mode (EPSV, falling back to PASV). The file path can be a fixed name, which replaces the picture each time, or contain `strftime` codes such as `sky/%Y%m%d/%H%M.jpg` to keep every picture; missing folders are created. By default the picture goes up as `name.part` and is then renamed, so a web page never shows a half-written file. Turn that off for accounts that can't rename. There is no FTPS: the password crosses the network unencrypted, and sky statistics aren't sent.
 - You can log in with your Ecowitt account and register the camera from the Uploads page. Uploads then show up under your account the way they did with the stock firmware, and the page lists the other devices on the account.
 - A weather overlay on stills and uploads. The live stream stays clean.
   - It reads from five sources: Ecowitt (local gateway or cloud API), Davis WeatherLink (WeatherLink Live on your network, or cloud v2), and Ambient Weather, Tempest and Weather Underground (cloud only). Only Ecowitt has been tested with a real station. The other four were written from each service's API documentation and should work, but nobody has tried them yet. If you use one, please report back.
@@ -48,6 +49,17 @@ Recovery is possible in almost every case, but it means opening the camera and s
 - No PTZ and no motion detection.
 - No HTTPS server on the camera itself. Only the OTA, upload and weather clients use TLS.
 
+## Screenshots
+
+The web UI as it runs on a camera. Click a picture for the full page.
+
+| | |
+|:-:|:-:|
+| [<img src="./media/screenshots/overview.png" width="420" alt="Overview page: Wi-Fi, camera, upload, station and watchdog health">](./media/screenshots/overview.png)<br>Overview | [<img src="./media/screenshots/capture.png" width="420" alt="Camera page: live view, picture, exposure and gain, night/day switching and white balance">](./media/screenshots/capture.png)<br>Camera |
+| [<img src="./media/screenshots/sky.png" width="420" alt="Sky page: latest sky reading and the sky region on the frame">](./media/screenshots/sky.png)<br>Sky | [<img src="./media/screenshots/overlay.png" width="420" alt="Overlay page: weather station, units and placement of the readings on the frame">](./media/screenshots/overlay.png)<br>Overlay |
+| [<img src="./media/screenshots/uploads.png" width="420" alt="Uploads page: destination, interval and Ecowitt account">](./media/screenshots/uploads.png)<br>Uploads | [<img src="./media/screenshots/network.png" width="420" alt="Network page: router Wi-Fi, hostname and access point">](./media/screenshots/network.png)<br>Network |
+| [<img src="./media/screenshots/system.png" width="420" alt="System page: location and time, watchdog, logs, firmware, security and power">](./media/screenshots/system.png)<br>System | [<img src="./media/screenshots/login.png" width="420" alt="Login page">](./media/screenshots/login.png)<br>Login |
+
 ## Hardware
 
 - ESP32-WROOM-32D, 4 MB flash, external PSRAM
@@ -68,7 +80,7 @@ You set up a small local network on your PC that pretends to be Ecowitt's OTA se
 
 The full walkthrough is in [OTA_SPOOF/README.md](./OTA_SPOOF/README.md).
 
-Point the spoof's `FW_PATH` at the release binary: `WittSky_1.0.10.bin` from the root of this repository or the [GitHub release](https://github.com/Damiasroca/WittSky/releases), or `firmware/build/WittSky_1.0.10.bin` if you built it yourself.
+Point the spoof's `FW_PATH` at the release binary: `WittSky_1.0.11.bin` from the root of this repository or the [GitHub release](https://github.com/Damiasroca/WittSky/releases), or `firmware/build/WittSky_1.0.11.bin` if you built it yourself.
 
 ### Option B: Serial flash
 
@@ -88,10 +100,10 @@ Once WittSky is on the camera, later updates go through the System page.
 After WittSky is running:
 
 1. Join the open Wi-Fi network `HP10-WIFIxxxx` (`xxxx` is the last two bytes of the MAC) and open `http://192.168.4.1/`. Until you set a password, any login works.
-2. On the Network page, scan for your 2.4 GHz router and join it. Once the page shows a station IP, `http://camera.local` works too. You can also set the access point to turn itself off here.
+2. On the Network page, scan for your 2.4 GHz router and join it. Once the page shows a station IP, `http://camera.local` works too. Give the camera a name under Hostname: it becomes `http://<name>.local` and appears at the top of every page (WITTSKY-CAM until you set one). You can also set the access point to turn itself off here.
 3. On the System page, set latitude, longitude and your time zone, then wait for the clock to show the real time; sunrise and sunset fill in from it. Set a login and AP password (8 to 63 letters or numbers). The same password protects both the access point and the login, and saving it reboots the camera. You can also adjust the watchdog and turn on the log stream here.
 4. On the Camera page, frame the shot and save. Reboot if you changed the resolution. Night/day switching and white balance are set up here too.
-5. On the Uploads page, either log in with your Ecowitt account, register the camera and enable Ecowitt.net, or set a custom URL. Then choose an interval.
+5. On the Uploads page, either log in with your Ecowitt account, register the camera and enable Ecowitt.net, set a custom URL, or fill in an FTP server. Then choose an interval.
 6. Optionally, on the Overlay page, pick your station, enter its keys and press Check station. Then choose the readings and drag them into place.
 
 Upload now on the Overview page is the quickest way to test the upload path without waiting for the first scheduled capture.
@@ -176,7 +188,7 @@ firmware/web/          Web UI source (HTML / CSS / JS embedded into the app)
 OTA_SPOOF/             PC-side scripts to install WittSky without opening the camera
 StockFirmwarev1.1.1/   Ecowitt HP10 V1.1.1 image for recovery
 tools/                 Overlay-asset generator, overlay preview and overlay layout tests
-media/                 README photos and overlay source images
+media/                 README photos, web UI screenshots and overlay source images
 WittSky_<version>.bin  Published release images, served to cameras by ota.json
 ota.json               Manifest served to WittSky clients checking for updates
 ```

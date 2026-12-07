@@ -455,3 +455,30 @@ function baseDecode(input) {
   output = utf8_decode(output);
   return output;
 }
+
+/* The page header shows the camera's name: its mDNS name from the Network
+ * page, or WITTSKY-CAM while that is still the firmware default "camera".
+ * Kept in localStorage so the header is right before any request returns. */
+function paintCamName() {
+  let h = localStorage.getItem("camName") || "";
+  let name = !h || h.toLowerCase() === "camera" ? "WITTSKY-CAM" : h.toUpperCase();
+  document.documentElement.style.setProperty("--cam-name", JSON.stringify(name));
+}
+
+function setCamName(host) {
+  if (typeof host !== "string" || !host) return;
+  localStorage.setItem("camName", host);
+  paintCamName();
+}
+
+(function camName() {
+  if (!document.querySelector(".page-head")) return;
+  paintCamName();
+  if (localStorage.getItem("camName") === null)
+    ajax({
+      url: "/get_device_info",
+      success: function (res) {
+        if (res) setCamName(res.mdns_host);
+      },
+    });
+})();

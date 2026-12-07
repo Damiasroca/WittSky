@@ -171,6 +171,7 @@
 			success: function () {
 				toast({ txt: 'Success', type: 'success' })
 				document.querySelector('#mdns-preview').innerText = host
+				setCamName(host)
 			},
 			error: function (err) { toast({ txt: err, type: 'error' }) }
 		})
@@ -188,6 +189,7 @@
 				if (res.mdns_host) {
 					document.querySelector('#mdns_host').value = res.mdns_host
 					document.querySelector('#mdns-preview').innerText = res.mdns_host
+					setCamName(res.mdns_host)
 				}
 			},
 			error: function (err) {

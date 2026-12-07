@@ -20,6 +20,7 @@ idf_component_register(
         "sky_stats.c"
         "upload_common.c"
         "upload_ecowitt.c"
+        "upload_ftp.c"
         "eco_account.c"
         "systime.c"
         "sun.c"

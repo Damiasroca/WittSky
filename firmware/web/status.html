@@ -207,6 +207,7 @@
 			url: '/get_health',
 			success: function (res) {
 				if (!res) return
+				setCamName(res.mdns_host)
 				paintConnection(res)
 				paintDevice(res)
 				paintWatchdog(res)

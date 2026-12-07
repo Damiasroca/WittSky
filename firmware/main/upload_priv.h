@@ -14,6 +14,7 @@ typedef struct {
 
 bool want_custom(void);
 bool want_ecowitt(void);
+bool want_ftp(void);
 const char *dest_name(void);
 void log_sta(void);
 void log_cfg(const char *when);
@@ -29,3 +30,4 @@ void log_http_result(const char *kind, const char *url,
 void *psram_malloc(size_t n);
 
 esp_err_t upload_ecowitt(void);
+esp_err_t upload_ftp(void);

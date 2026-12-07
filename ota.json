@@ -1,8 +1,8 @@
 {
   "code": 0,
   "data": {
-    "version": "WittSky_1.0.10",
-    "content": "Auto upgrade on the System page now installs updates found by the daily check.",
-    "attach1file": "https://raw.githubusercontent.com/Damiasroca/WittSky/main/WittSky_1.0.10.bin"
+    "version": "WittSky_1.0.11",
+    "content": "FTP uploads, the camera's own name at the top of every page, and web UI screenshots in the README.",
+    "attach1file": "https://raw.githubusercontent.com/Damiasroca/WittSky/main/WittSky_1.0.11.bin"
   }
 }

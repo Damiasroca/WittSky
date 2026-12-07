@@ -161,7 +161,8 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 }
 .page-head { padding-bottom: 6px; border-bottom: 1px solid var(--line-soft); margin-bottom: 4px; }
 .page-head::before {
-  content: "KERRY-CAM / CONSOLE";
+  /* The camera's mDNS name, set by axjs.js. */
+  content: var(--cam-name, "WITTSKY-CAM");
   display: block;
   margin-bottom: 6px;
   font-family: var(--mono);

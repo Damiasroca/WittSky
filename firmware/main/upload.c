@@ -1,4 +1,4 @@
-/* JPEG upload. Custom URL and Ecowitt are exclusive; both default off. */
+/* JPEG upload. Custom URL, FTP and Ecowitt are exclusive; all default off. */
 
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
@@ -135,24 +135,26 @@ static bool upload_armed(uint8_t slot)
     if (g_ost_interval != slot)
         return false;
     if (slot == HP10_OST_1MIN)
-        return want_custom();
-    return want_custom() || want_ecowitt();
+        return want_custom() || want_ftp();
+    return want_custom() || want_ecowitt() || want_ftp();
 }
 
 static const char *idle_why(void)
 {
     if (g_ost_interval == 0)
         return "interval=off";
-    if (g_upload_en && g_ecowitt_en)
-        return "both destinations on";
-    if (!g_ecowitt_en && !g_upload_en)
+    if ((int)g_upload_en + (int)g_ecowitt_en + (int)g_ftp_en > 1)
+        return "more than one destination on";
+    if (!g_ecowitt_en && !g_upload_en && !g_ftp_en)
         return "upload disabled";
     if (g_upload_en && !hp10_upload_url_ok(g_upload_url))
         return "custom URL invalid";
-    if (!want_custom() && !want_ecowitt())
+    if (g_ftp_en && !hp10_ftp_cfg_ok())
+        return "FTP settings incomplete";
+    if (!want_custom() && !want_ecowitt() && !want_ftp())
         return "not armed";
-    if (g_ost_interval == HP10_OST_1MIN && !want_custom())
-        return "1 min is custom URL only";
+    if (g_ost_interval == HP10_OST_1MIN && !want_custom() && !want_ftp())
+        return "1 min is custom URL or FTP only";
     if (!g_bCameraOk)
         return "camera down";
     if (!hp10_sta_has_ip())
@@ -162,7 +164,7 @@ static const char *idle_why(void)
 
 static bool dest_ready(void)
 {
-    return want_custom() || want_ecowitt();
+    return want_custom() || want_ecowitt() || want_ftp();
 }
 
 static void finish_now(esp_err_t err)
@@ -183,6 +185,8 @@ static void do_shot(void)
         shot = upload_ecowitt();
     else if (want_custom())
         shot = upload_now();
+    else if (want_ftp())
+        shot = upload_ftp();
     finish_now(shot);
 }
 

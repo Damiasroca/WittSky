@@ -17,6 +17,13 @@ bool    g_upload_en;
 bool    g_ecowitt_en;
 char    g_upload_url[HP10_UPLOAD_URL_MAX];
 uint8_t g_ost_interval = 1;
+bool     g_ftp_en;
+char     g_ftp_host[HP10_FTP_HOST_MAX];
+uint16_t g_ftp_port = 21;
+char     g_ftp_user[HP10_FTP_USER_MAX];
+char     g_ftp_pass[HP10_FTP_PASS_MAX];
+char     g_ftp_path[HP10_FTP_PATH_MAX];
+bool     g_ftp_tmp = true;
 void hp10_url_redact(char *dst, size_t n, const char *url)
 {
     const char *p = url ? url : "";
@@ -66,6 +73,49 @@ bool hp10_upload_url_ok(const char *url)
     return true;
 }
 
+/* Hostname or IPv4 address. */
+bool hp10_ftp_host_ok(const char *s)
+{
+    if (!s || !s[0] || strlen(s) >= HP10_FTP_HOST_MAX)
+        return false;
+    for (const char *p = s; *p; p++) {
+        char c = *p;
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_'))
+            return false;
+    }
+    return s[0] != '.' && s[0] != '-';
+}
+
+/* Anything that goes into an FTP command line. CR or LF would let a value
+ * smuggle in a second command. */
+bool hp10_ftp_text_ok(const char *s, size_t max)
+{
+    if (!s || strlen(s) >= max)
+        return false;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (*p < 0x20 || *p == 0x7f)
+            return false;
+    }
+    return true;
+}
+
+/* A file path: optional directories, then a name. */
+bool hp10_ftp_path_ok(const char *s)
+{
+    if (!s || !s[0] || !hp10_ftp_text_ok(s, HP10_FTP_PATH_MAX))
+        return false;
+    const char *name = strrchr(s, '/');
+    name = name ? name + 1 : s;
+    return name[0] && strcmp(name, ".") && strcmp(name, "..");
+}
+
+bool hp10_ftp_cfg_ok(void)
+{
+    return hp10_ftp_host_ok(g_ftp_host) && g_ftp_port &&
+           hp10_ftp_path_ok(g_ftp_path);
+}
+
 uint32_t hp10_ost_minutes(uint8_t ost)
 {
     return ost == HP10_OST_1MIN ? 1 : (uint32_t)ost * 5;
@@ -75,6 +125,8 @@ static void exclusive_fixup(void)
 {
     if (g_ecowitt_en && g_upload_en)
         g_upload_en = false;
+    if (g_ftp_en && (g_ecowitt_en || g_upload_en))
+        g_ftp_en = false;
     if (g_ost_interval > HP10_OST_1MIN)
         g_ost_interval = 1;
     if (g_ecowitt_en && g_ost_interval == HP10_OST_1MIN)
@@ -121,6 +173,19 @@ void hp10_cfg_load(void)
     nvs_get_u8(h, "wd_up_n", &up_n);
     nvs_get_u8(h, "wd_cap_n", &cap_n);
     nvs_get_u16(h, "wd_cap_m", &cap_m);
+    uint8_t ftp_en = 0, ftp_tmp = 1;
+    uint16_t ftp_port = 21;
+    nvs_get_u8(h, "ftp_en", &ftp_en);
+    nvs_get_u8(h, "ftp_tmp", &ftp_tmp);
+    nvs_get_u16(h, "ftp_port", &ftp_port);
+    n = sizeof g_ftp_host;
+    nvs_get_str(h, "ftp_host", g_ftp_host, &n);
+    n = sizeof g_ftp_user;
+    nvs_get_str(h, "ftp_user", g_ftp_user, &n);
+    n = sizeof g_ftp_pass;
+    nvs_get_str(h, "ftp_pass", g_ftp_pass, &n);
+    n = sizeof g_ftp_path;
+    nvs_get_str(h, "ftp_path", g_ftp_path, &n);
     hp10_sky_cfg_load(h);
     hp10_cam_cfg_load(h);
     hp10_cam_exp_load(h);
@@ -150,6 +215,19 @@ void hp10_cfg_load(void)
     g_upload_en = en != 0;
     g_ecowitt_en = eco != 0;
     g_ost_interval = ost;
+    g_ftp_en = ftp_en != 0;
+    g_ftp_tmp = ftp_tmp != 0;
+    g_ftp_port = ftp_port ? ftp_port : 21;
+    if (g_ftp_host[0] && !hp10_ftp_host_ok(g_ftp_host))
+        g_ftp_host[0] = 0;
+    if (!hp10_ftp_text_ok(g_ftp_user, sizeof g_ftp_user))
+        g_ftp_user[0] = 0;
+    if (!hp10_ftp_text_ok(g_ftp_pass, sizeof g_ftp_pass))
+        g_ftp_pass[0] = 0;
+    if (g_ftp_path[0] && !hp10_ftp_path_ok(g_ftp_path))
+        g_ftp_path[0] = 0;
+    if (!hp10_ftp_cfg_ok())
+        g_ftp_en = false;
     if (!hp10_upload_url_ok(g_upload_url)) {
         g_upload_url[0] = 0;
         g_upload_en = false;
@@ -172,6 +250,13 @@ void hp10_cfg_save(void)
     hp10_nvs_set_u8(h, "eco_en", g_ecowitt_en ? 1 : 0);
     hp10_nvs_set_u8(h, "ost", g_ost_interval);
     hp10_nvs_set_str(h, "up_url", g_upload_url);
+    hp10_nvs_set_u8(h, "ftp_en", g_ftp_en ? 1 : 0);
+    hp10_nvs_set_u8(h, "ftp_tmp", g_ftp_tmp ? 1 : 0);
+    hp10_nvs_set_u16(h, "ftp_port", g_ftp_port);
+    hp10_nvs_set_str(h, "ftp_host", g_ftp_host);
+    hp10_nvs_set_str(h, "ftp_user", g_ftp_user);
+    hp10_nvs_set_str(h, "ftp_pass", g_ftp_pass);
+    hp10_nvs_set_str(h, "ftp_path", g_ftp_path);
     hp10_nvs_set_str(h, "ssid", g_szStaSsid);
     hp10_nvs_set_str(h, "pwd", g_szStaPwd);
     hp10_nvs_set_str(h, "ota_url", g_ota_url);

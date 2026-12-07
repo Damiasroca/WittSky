@@ -126,6 +126,14 @@ static esp_err_t get_ws_settings(httpd_req_t *req)
     cJSON_AddNumberToObject(o, "upload_en", g_upload_en ? 1 : 0);
     cJSON_AddNumberToObject(o, "ecowitt_en", g_ecowitt_en ? 1 : 0);
     cJSON_AddStringToObject(o, "upload_url", g_upload_url);
+    cJSON_AddNumberToObject(o, "ftp_en", g_ftp_en ? 1 : 0);
+    cJSON_AddStringToObject(o, "ftp_host", g_ftp_host);
+    cJSON_AddNumberToObject(o, "ftp_port", g_ftp_port);
+    cJSON_AddStringToObject(o, "ftp_user", g_ftp_user);
+    /* Write-only: the page learns only whether one is saved. */
+    cJSON_AddNumberToObject(o, "ftp_pass_set", g_ftp_pass[0] ? 1 : 0);
+    cJSON_AddStringToObject(o, "ftp_path", g_ftp_path);
+    cJSON_AddNumberToObject(o, "ftp_tmp", g_ftp_tmp ? 1 : 0);
     cJSON_AddNumberToObject(o, "ws_log_en", g_ws_log_en ? 1 : 0);
     cJSON_AddNumberToObject(o, "ws_log_level", g_ws_log_level);
     cJSON_AddStringToObject(o, "ws_log_url", g_ws_log_url);
@@ -136,8 +144,8 @@ static esp_err_t get_ws_settings(httpd_req_t *req)
     cJSON_AddStringToObject(o, "ws_log_path", wpath);
     cJSON_AddNumberToObject(o, "ws_log_port", HP10_WS_LOG_PORT);
     const char *note = "Upload disabled";
-    if (g_upload_en && g_ecowitt_en)
-        note = "Custom URL and Ecowitt cannot both be on";
+    if ((int)g_upload_en + (int)g_ecowitt_en + (int)g_ftp_en > 1)
+        note = "Only one destination can be on";
     else if (g_ecowitt_en && g_ost_interval == 0)
         note = "Set an interval";
     else if (g_ecowitt_en && !hp10_sta_has_ip())
@@ -151,6 +159,14 @@ static esp_err_t get_ws_settings(httpd_req_t *req)
     else if (g_upload_en && !hp10_sta_has_ip())
         note = "Waiting for router connection";
     else if (g_upload_en)
+        note = "";
+    else if (g_ftp_en && !hp10_ftp_cfg_ok())
+        note = "Set an FTP server and file path";
+    else if (g_ftp_en && g_ost_interval == 0)
+        note = "Set an interval";
+    else if (g_ftp_en && !hp10_sta_has_ip())
+        note = "Waiting for router connection";
+    else if (g_ftp_en)
         note = "";
     cJSON_AddStringToObject(o, "no_uploaded", note);
     return send_json(req, o);
@@ -202,11 +218,22 @@ static esp_err_t set_ws_settings(httpd_req_t *req)
     bool up_en = g_upload_en;
     bool eco_en = g_ecowitt_en;
     char up_url[sizeof g_upload_url];
+    bool ftp_en = g_ftp_en;
+    bool ftp_tmp = g_ftp_tmp;
+    uint16_t ftp_port = g_ftp_port;
+    char ftp_host[sizeof g_ftp_host];
+    char ftp_user[sizeof g_ftp_user];
+    char ftp_pass[sizeof g_ftp_pass];
+    char ftp_path[sizeof g_ftp_path];
     bool wsl_en = g_ws_log_en;
     uint8_t wsl_lvl = g_ws_log_level;
     char wsl_url[sizeof g_ws_log_url];
     const char *bad = NULL;
     strlcpy(up_url, g_upload_url, sizeof up_url);
+    strlcpy(ftp_host, g_ftp_host, sizeof ftp_host);
+    strlcpy(ftp_user, g_ftp_user, sizeof ftp_user);
+    strlcpy(ftp_pass, g_ftp_pass, sizeof ftp_pass);
+    strlcpy(ftp_path, g_ftp_path, sizeof ftp_path);
     strlcpy(wsl_url, g_ws_log_url, sizeof wsl_url);
 
     cJSON *it = cJSON_GetObjectItem(in, "ost_interval");
@@ -233,10 +260,60 @@ static esp_err_t set_ws_settings(httpd_req_t *req)
         else
             bad = "URL must be http(s) and not ecowitt.net";
     }
-    if (!bad && up_en && eco_en)
-        bad = "Custom URL and Ecowitt upload cannot both be enabled";
+
+    it = cJSON_GetObjectItem(in, "ftp_en");
+    if (it)
+        ftp_en = json_num(it) != 0;
+    it = cJSON_GetObjectItem(in, "ftp_tmp");
+    if (it)
+        ftp_tmp = json_num(it) != 0;
+    it = cJSON_GetObjectItem(in, "ftp_port");
+    if (!bad && it) {
+        int v = json_num(it);
+        if (v < 1 || v > 65535)
+            bad = "FTP port must be 1 to 65535";
+        else
+            ftp_port = (uint16_t)v;
+    }
+    it = cJSON_GetObjectItem(in, "ftp_host");
+    if (!bad && it && cJSON_IsString(it) && it->valuestring) {
+        if (it->valuestring[0] && !hp10_ftp_host_ok(it->valuestring))
+            bad = "FTP server must be a host name or IP address";
+        else
+            strlcpy(ftp_host, it->valuestring, sizeof ftp_host);
+    }
+    it = cJSON_GetObjectItem(in, "ftp_user");
+    if (!bad && it && cJSON_IsString(it) && it->valuestring) {
+        if (!hp10_ftp_text_ok(it->valuestring, sizeof ftp_user))
+            bad = "FTP user is too long or has control characters";
+        else
+            strlcpy(ftp_user, it->valuestring, sizeof ftp_user);
+        /* No user means anonymous; drop the old account's password. */
+        if (!ftp_user[0])
+            ftp_pass[0] = 0;
+    }
+    /* Blank keeps the saved password. */
+    it = cJSON_GetObjectItem(in, "ftp_pass");
+    if (!bad && it && cJSON_IsString(it) && it->valuestring && it->valuestring[0]) {
+        if (!hp10_ftp_text_ok(it->valuestring, sizeof ftp_pass))
+            bad = "FTP password is too long or has control characters";
+        else
+            strlcpy(ftp_pass, it->valuestring, sizeof ftp_pass);
+    }
+    it = cJSON_GetObjectItem(in, "ftp_path");
+    if (!bad && it && cJSON_IsString(it) && it->valuestring) {
+        if (it->valuestring[0] && !hp10_ftp_path_ok(it->valuestring))
+            bad = "FTP file path must end in a file name";
+        else
+            strlcpy(ftp_path, it->valuestring, sizeof ftp_path);
+    }
+
+    if (!bad && (int)up_en + (int)eco_en + (int)ftp_en > 1)
+        bad = "Only one upload destination can be on";
     if (!bad && eco_en && ost == HP10_OST_1MIN)
         bad = "Ecowitt.net needs an interval of 5 minutes or more";
+    if (!bad && ftp_en && (!hp10_ftp_host_ok(ftp_host) || !hp10_ftp_path_ok(ftp_path)))
+        bad = "FTP needs a server and a file path";
     if (up_en && !hp10_upload_url_ok(up_url))
         up_en = false;
 
@@ -297,6 +374,13 @@ static esp_err_t set_ws_settings(httpd_req_t *req)
     g_upload_en = up_en;
     g_ecowitt_en = eco_en;
     strlcpy(g_upload_url, up_url, sizeof g_upload_url);
+    g_ftp_en = ftp_en;
+    g_ftp_tmp = ftp_tmp;
+    g_ftp_port = ftp_port;
+    strlcpy(g_ftp_host, ftp_host, sizeof g_ftp_host);
+    strlcpy(g_ftp_user, ftp_user, sizeof g_ftp_user);
+    strlcpy(g_ftp_pass, ftp_pass, sizeof g_ftp_pass);
+    strlcpy(g_ftp_path, ftp_path, sizeof g_ftp_path);
     g_ws_log_en = wsl_en;
     g_ws_log_level = wsl_lvl;
     strlcpy(g_ws_log_url, wsl_url, sizeof g_ws_log_url);
@@ -306,8 +390,8 @@ static esp_err_t set_ws_settings(httpd_req_t *req)
     char safe_up[96], safe_ws[96];
     hp10_url_redact(safe_up, sizeof safe_up, g_upload_url);
     hp10_url_redact(safe_ws, sizeof safe_ws, g_ws_log_url);
-    ESP_LOGI(TAG, "upload settings eco=%d custom=%d ost=%u url='%s' ws_log=%d lvl=%u ws='%s'",
-             g_ecowitt_en ? 1 : 0, g_upload_en ? 1 : 0, g_ost_interval,
+    ESP_LOGI(TAG, "upload settings eco=%d custom=%d ftp=%d ost=%u url='%s' ws_log=%d lvl=%u ws='%s'",
+             g_ecowitt_en ? 1 : 0, g_upload_en ? 1 : 0, g_ftp_en ? 1 : 0, g_ost_interval,
              safe_up, g_ws_log_en ? 1 : 0, (unsigned)g_ws_log_level,
              safe_ws);
     return httpd_resp_send(req, "200 OK", 6);
