@@ -17,7 +17,7 @@ Recovery is possible in almost every case, but it means opening the camera and s
 - Everything runs on the camera and no cloud account is needed. The ESP32 serves the web UI on port 80, with Overview, Camera, Network, Uploads, Overlay, Sky and System pages behind one login.
 - Live MJPEG stream at `http://<camera>:81/stream`, and single stills at `http://<camera>/capture`.
 - Scheduled uploads to Ecowitt.net, to any HTTP/HTTPS endpoint, or to an FTP server, every 5, 10, 15, 20 or 25 min. A custom URL or FTP can also upload every minute; Ecowitt.net won't take anything under 5 minutes. A custom upload is a plain `POST` of the JPEG (`Content-Type: image/jpeg`), plus an `X-Sky-Stats` JSON header when sky statistics are on.
-- FTP uploads use plain FTP in passive mode (EPSV, falling back to PASV). The file path can be a fixed name, which replaces the picture each time, or contain `strftime` codes such as `sky/%Y%m%d/%H%M.jpg` to keep every picture; missing folders are created. By default the picture goes up as `name.part` and is then renamed, so a web page never shows a half-written file. Turn that off for accounts that can't rename. There is no FTPS: the password crosses the network unencrypted, and sky statistics aren't sent.
+- FTP uploads use plain FTP in passive mode (EPSV, falling back to PASV). The file path can be a fixed name, which replaces the picture each time, or contain `strftime` codes such as `sky/%Y%m%d/%H%M.jpg` to keep every picture; missing folders are created. By default the picture goes up as `name.part` and is then renamed, so a web page never shows a half-written file. Turn that off for accounts that can't rename. A server that refuses the upload, for example over a wrong password, shows its reply on the Overview and doesn't count toward a watchdog reboot; a server that can't be reached counts like any failed upload. The page never shows the saved password again, and the logs mask it. There is no FTPS: the password crosses the network unencrypted, and sky statistics aren't sent.
 - You can log in with your Ecowitt account and register the camera from the Uploads page. Uploads then show up under your account the way they did with the stock firmware, and the page lists the other devices on the account.
 - A weather overlay on stills and uploads. The live stream stays clean.
   - It reads from five sources: Ecowitt (local gateway or cloud API), Davis WeatherLink (WeatherLink Live on your network, or cloud v2), and Ambient Weather, Tempest and Weather Underground (cloud only). Only Ecowitt has been tested with a real station. The other four were written from each service's API documentation and should work, but nobody has tried them yet. If you use one, please report back.
@@ -26,16 +26,16 @@ Recovery is possible in almost every case, but it means opening the camera and s
   - You place each element by dragging it on a 4:3 preview, which stores an anchor and an offset for it.
   - Units are km/h, m/s, mph or kn; °C or °F; hPa, inHg or mmHg; mm or in.
   - Readings are cached between frames so cloud services don't rate-limit you, and Check station fetches once and shows what came back.
-  - Ecowitt.net can get the original picture while stills and custom uploads keep the overlay.
+  - Ecowitt.net can get the original picture while stills, custom URL and FTP uploads keep the overlay.
 - Manual exposure and gain, with automatic night/day switching. You set exposure, gain, gain ceiling, sensor clock and dummy lines by hand, save them as the night preset, and the camera switches between night and day on its own using scene EV thresholds. Day mode keeps the same image settings but turns auto exposure and auto gain back on. On the OV2640, dummy lines stretch a night exposure to almost 3 s at the normal sensor clock, which lets the gain stay below the 8× stage where horizontal stripes start. A washed-out frame (mean luma ≥ 200) counts as bright, so a long night preset still goes back to day after sunrise. Switching is off until you turn it on, and the camera refuses settings that would make a frame take longer than 3 s.
 - White balance: Auto, the sensor's Sunny, Cloudy, Office and Home modes, and up to four presets of your own. Calibrate from sky matches auto white balance on the sky area and saves the result as a preset.
 - The clock syncs over NTP and uses the full IANA time-zone list, so DST switches by itself. Sunrise and sunset come from the saved location.
 - The `HP10-WIFIxxxx` access point can turn off 5 minutes after the camera joins your router, or stay off. It always comes back when the router link is down, so you can't lock yourself out.
 - A watchdog reboots the camera after repeated camera failures, repeated upload failures, or when the web UI on port 80 stops answering for 2 minutes. After N reboots in an M-minute window it stops, so it doesn't boot-loop forever.
-- OTA updates from the browser: check a version-info URL (by default this repository's `ota.json`) or flash a `.bin` from your PC. The camera also checks the URL once a day, and from 1.0.10, with Auto upgrade turned on (System page, off by default), it installs what it finds. It only ever installs a build newer than the one it's running.
+- OTA updates from the browser: check a version-info URL (by default this repository's `ota.json`) or flash a `.bin` from your PC. The camera also checks the URL once a day, and with Auto upgrade turned on (System page, off by default) it installs what it finds. It only ever installs a build newer than the one it's running.
 - Bad updates roll back. Cameras installed through the OTA spoof keep Ecowitt's bootloader, which never rolls back, so WittSky checks itself: if a new image doesn't confirm within 3 boots, the camera returns to the last image that worked. It never falls back to the stock firmware.
-- Settings survive a reboot. A camera converted from stock can arrive with NVS almost full of stock Wi-Fi data, which made every save fail silently before 1.0.9. WittSky now frees that space at boot when it runs low, checks every write, and reports NVS usage in `/get_health`.
-- mDNS at `http://camera.local` (the hostname is configurable).
+- Settings survive a reboot. A camera converted from stock can arrive with NVS almost full of stock Wi-Fi data, which would make every save fail silently. WittSky frees that space at boot when it runs low, checks every write, and reports NVS usage in `/get_health`.
+- mDNS at `http://camera.local`. The hostname is configurable and also appears at the top of every page.
 - A WebSocket log stream for debugging at `ws://<camera>:82/ws/log`, with a selectable level. Passwords and URL query strings are stripped from it.
 - It copes with the ESP32's very small internal RAM: Wi-Fi buffers live in PSRAM, long waits on the camera time out, and the reboot after an OTA still happens if a task can't be created.
 
@@ -45,9 +45,10 @@ Recovery is possible in almost every case, but it means opening the camera and s
 
 ## What it does not do
 
-- No SD card and no local image storage. Every capture is either streamed live or posted to a remote endpoint.
+- No SD card and no local image storage. Every capture is either streamed live or uploaded to Ecowitt.net, a custom URL or an FTP server.
 - No PTZ and no motion detection.
-- No HTTPS server on the camera itself. Only the OTA, upload and weather clients use TLS.
+- No HTTPS server on the camera itself. Only the OTA client, the Ecowitt.net and HTTPS custom uploads, and the weather clients use TLS.
+- No FTPS or SFTP. FTP uploads are plain FTP.
 
 ## Screenshots
 
